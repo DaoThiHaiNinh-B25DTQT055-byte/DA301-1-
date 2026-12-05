@@ -1,11 +1,12 @@
-services:
+﻿services:
   - type: web
     name: da301-de06-sac-viet-api
     runtime: python
-    pythonVersion: "3.11.11"
     plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn api.index:app --host 0.0.0.0 --port $PORT
     envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
       - key: ALLOWED_ORIGINS
         value: "*"
