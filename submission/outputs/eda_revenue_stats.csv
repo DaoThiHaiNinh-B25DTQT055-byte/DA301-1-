@@ -1,0 +1,2 @@
+﻿scope,unit,std_convention,n,sum_revenue,sum_gross_profit,mean,median,std,cv,skewness,min,p25,p75,iqr,p90,p99,max
+COMPLETED transactions,VNĐ,sample (ddof=1),39780,77115552503,36679788679,1938550.84,1668960.0,2869419.6,1.4802,26.6308,263530,930240.0,2510280.0,1580040.0,3379050.0,4636000.0,154424970

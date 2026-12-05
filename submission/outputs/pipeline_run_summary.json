@@ -1,0 +1,118 @@
+{
+  "run_id": "9853e13283",
+  "timestamp": "2026-12-05T17:28:32.769013+00:00",
+  "status": "SUCCESS",
+  "failed_gate": null,
+  "error": null,
+  "preserved_previous_outputs_and_state": false,
+  "duration_sec": 10.6194,
+  "gates": {
+    "G1": {
+      "gate": "G1_SCHEMA",
+      "status": "PASS",
+      "detail": "source_A (12 canonical), source_B (12 src_*), master, events, targets, context schemas valid."
+    },
+    "G2": {
+      "gate": "G2_RECONCILIATION",
+      "status": "PASS",
+      "detail": "raw(48,480) == clean(45,120) + quarantine(2,880) + duplicate(480); conflicting_duplicates=0."
+    },
+    "G3": {
+      "gate": "G3_JOIN_INVARIANT",
+      "status": "PASS",
+      "detail": "data_prep join rows=45,120, kpi (month,store) cells=360, SUM(revenue)=77,115,552,503 VND invariant."
+    },
+    "G4": {
+      "gate": "G4_DECOMPOSITION",
+      "status": "PASS",
+      "detail": "Verified exact SUM(delta_gp) == -910,733,495 VND across independent disjoint dimensions: category, channel, region, segment."
+    }
+  },
+  "steps": {
+    "data_prep": {
+      "status": "SUCCESS",
+      "duration_sec": 2.4791,
+      "raw_rows": 48480,
+      "clean_rows": 45120,
+      "quarantine_rows": 2880,
+      "duplicate_rows": 480,
+      "outliers_flagged_retained": 459
+    },
+    "eda": {
+      "status": "SUCCESS",
+      "duration_sec": 2.5145,
+      "completed_rows": 39780,
+      "charts_generated": 6,
+      "H1_conclusion": "Không ủng hộ H1 về mặt thống kê (chênh lệch điểm đúng chiều nhưng rất nhỏ và không có ý nghĩa thống kê ở mức α = 0.05)",
+      "H2_conclusion": "Ủng hộ H2"
+    },
+    "kpi": {
+      "status": "SUCCESS",
+      "duration_sec": 2.9865,
+      "month_store_rows": 360,
+      "overall": {
+        "total_revenue": 77115552503,
+        "total_gross_profit": 36679788679,
+        "gross_margin": 0.475647096966245,
+        "avg_completed_order_value": 1938550.8422071394,
+        "revenue_target": 79986560316,
+        "target_attainment_rate": 0.9641063723498347,
+        "exchange_request_rate": 0.7473604826546003
+      }
+    },
+    "diagnose": {
+      "status": "SUCCESS",
+      "duration_sec": 2.5812,
+      "common_store_count": 30,
+      "q3_gp": 9537329070,
+      "q4_gp": 8626595575,
+      "delta_gp": -910733495,
+      "delta_gp_pct": -0.09549146184593167
+    }
+  },
+  "warnings": [
+    "Phát hiện 459 giao dịch ngoại lai (IQR/P99); tất cả đều hợp lệ nên được gắn cờ và giữ lại."
+  ],
+  "outputs": {
+    "clean": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\clean.csv",
+    "quarantine": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\quarantine.csv",
+    "duplicates": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\duplicates.csv",
+    "outliers": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\outliers.csv",
+    "quality_report_md": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\quality_report.md",
+    "quality_report_csv": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\quality_report.csv",
+    "reconciliation": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\reconciliation.json",
+    "eda_revenue_stats": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\eda_revenue_stats.csv",
+    "eda_correlation": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\eda_correlation.json",
+    "eda_outliers_cases": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\eda_outliers_cases.csv",
+    "eda_hypotheses": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\eda_hypotheses.json",
+    "eda_narrative": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\eda_narrative.md",
+    "charts_dir": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts",
+    "eda_charts": [
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\01a_histogram_doanh_thu_linear.png",
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\01b_histogram_doanh_thu_log.png",
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\02_xu_huong_thang_2025.png",
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\03_co_cau_category_channel.png",
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\04_scatter_tuoi_bst_vs_giam_gia.png",
+      "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\05_boxplot_doanh_thu_category.png"
+    ],
+    "kpi_overall": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_overall.csv",
+    "kpi_by_month_store": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_by_month_store.csv",
+    "kpi_by_month": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_by_month.csv",
+    "kpi_by_category": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_by_category.csv",
+    "kpi_by_channel": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_by_channel.csv",
+    "kpi_by_region": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_by_region.csv",
+    "kpi_definitions": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\kpi_definitions.md",
+    "diag_q3_q4_overall": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_q3_q4_overall.csv",
+    "diag_decomp_category": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_decomp_category.csv",
+    "diag_decomp_channel": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_decomp_channel.csv",
+    "diag_decomp_region": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_decomp_region.csv",
+    "diag_decomp_segment": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_decomp_segment.csv",
+    "diag_collection_age": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_collection_age.csv",
+    "diag_hypotheses_q3_q4": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\diag_hypotheses_q3_q4.json",
+    "waterfall_category": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\waterfall_category.png",
+    "waterfall_channel": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\waterfall_channel.png",
+    "collection_age_compare": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\charts\\collection_age_compare.png",
+    "insights": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\insights.md",
+    "pipeline_summary": "C:\\Users\\Admin\\Downloads\\DA301_GK\\outputs\\pipeline_run_summary.json"
+  }
+}

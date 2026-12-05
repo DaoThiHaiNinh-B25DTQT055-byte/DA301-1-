@@ -1,0 +1,53 @@
+﻿section,metric,column_or_reason,before_cleaning,after_cleaning,note
+overview,total_rows,ALL,48480,45120,quarantine=2880; duplicates=480
+overview,duplicate_rows,record_id,480,0,Removed exact business duplicates into duplicates.csv
+overview,quarantine_rows,ALL,2880,0,Isolated invalid records into quarantine.csv
+overview,outlier_rows_flagged_retained,quantity|unit_price|revenue,459,459,Flagged via IQR (Q3+3*IQR) and P99; all retained in clean.csv
+column_quality,null_or_empty,record_id,0,0,Empty/whitespace strings
+column_quality,type_errors,record_id,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,record_id,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,record_date,0,0,Empty/whitespace strings
+column_quality,type_errors,record_date,480,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,record_date,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,store_id,480,0,Empty/whitespace strings
+column_quality,type_errors,store_id,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,store_id,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,sku_id,0,0,Empty/whitespace strings
+column_quality,type_errors,sku_id,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,sku_id,480,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,customer_id,0,0,Empty/whitespace strings
+column_quality,type_errors,customer_id,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,customer_id,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,channel,0,0,Empty/whitespace strings
+column_quality,type_errors,channel,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,channel,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,quantity,0,0,Empty/whitespace strings
+column_quality,type_errors,quantity,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,quantity,480,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,unit_price,0,0,Empty/whitespace strings
+column_quality,type_errors,unit_price,480,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,unit_price,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,unit_cost,0,0,Empty/whitespace strings
+column_quality,type_errors,unit_cost,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,unit_cost,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,discount_rate,0,0,Empty/whitespace strings
+column_quality,type_errors,discount_rate,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,discount_rate,480,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,status,0,0,Empty/whitespace strings
+column_quality,type_errors,status,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,status,0,0,Out-of-range value or foreign-key mismatch
+column_quality,null_or_empty,collection_age_days,0,0,Empty/whitespace strings
+column_quality,type_errors,collection_age_days,0,0,Invalid date or non-parseable/non-integer number
+column_quality,domain_or_fk_errors,collection_age_days,0,0,Out-of-range value or foreign-key mismatch
+quarantine_reason_individual,quarantine_rows_with_reason,DISCOUNT_RATE_OUT_OF_RANGE,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_individual,quarantine_rows_with_reason,INVALID_FK_SKU_ID,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_individual,quarantine_rows_with_reason,INVALID_RECORD_DATE,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_individual,quarantine_rows_with_reason,INVALID_UNIT_PRICE_TYPE,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_individual,quarantine_rows_with_reason,MISSING_STORE_ID,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_individual,quarantine_rows_with_reason,NON_POSITIVE_QUANTITY,480,0,Count of quarantined rows carrying this reason (a row may have multiple reasons)
+quarantine_reason_combined,quarantine_rows_exact_combo,DISCOUNT_RATE_OUT_OF_RANGE,480,0,Disjoint count by combined reason string
+quarantine_reason_combined,quarantine_rows_exact_combo,INVALID_FK_SKU_ID,480,0,Disjoint count by combined reason string
+quarantine_reason_combined,quarantine_rows_exact_combo,INVALID_RECORD_DATE,480,0,Disjoint count by combined reason string
+quarantine_reason_combined,quarantine_rows_exact_combo,INVALID_UNIT_PRICE_TYPE,480,0,Disjoint count by combined reason string
+quarantine_reason_combined,quarantine_rows_exact_combo,MISSING_STORE_ID,480,0,Disjoint count by combined reason string
+quarantine_reason_combined,quarantine_rows_exact_combo,NON_POSITIVE_QUANTITY,480,0,Disjoint count by combined reason string

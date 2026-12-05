@@ -1,0 +1,28 @@
+{
+  "scope": "COMPLETED transactions with non-null collection_age_days and discount_rate",
+  "variables": [
+    "collection_age_days",
+    "discount_rate"
+  ],
+  "n_valid_pairs": 39780,
+  "primary_method": "Spearman",
+  "spearman": {
+    "rho": 0.003707,
+    "p_value": 0.4597023707832354
+  },
+  "pearson": {
+    "r": 0.003751,
+    "p_value": 0.45433222151348607
+  },
+  "distribution_diagnostics": {
+    "discount_rate_min": 0.0,
+    "discount_rate_max": 0.27,
+    "discount_rate_zero_count": 6141,
+    "discount_rate_zero_share": 0.154374,
+    "discount_rate_skewness": 0.6797,
+    "collection_age_days_min": 0,
+    "collection_age_days_max": 400,
+    "collection_age_days_skewness": 0.0019
+  },
+  "rationale_spearman": "Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá có thể đơn điệu phi tuyến (giảm giá tăng theo bậc tuổi tồn kho chứ không tuyến tính đều). Hệ số Pearson được tính kèm để đối chiếu mức độ tuyến tính."
+}

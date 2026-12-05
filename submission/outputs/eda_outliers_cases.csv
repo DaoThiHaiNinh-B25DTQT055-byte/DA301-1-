@@ -1,0 +1,4 @@
+﻿case_role,record_id,source_file,source_row,record_date,store_id,region,sku_id,category,channel,status,quantity,unit_price,unit_cost,discount_rate,collection_age_days,revenue,gross_profit,check_keys_and_fk,check_channel_status,check_qty_positive_int,check_price_cost_nonneg,check_discount_0_1,check_age_nonneg_int,check_revenue_formula,decision
+Top 1 doanh thu lớn nhất,D06-004689,source_A.csv,2345,2025-10-30,U005,NAM,P113,TOP,WEB,COMPLETED,210,758100,375440,0.03,220,154424970,75582570,PASS,PASS,PASS,PASS,PASS,PASS,PASS,giữ lại
+Top 2 doanh thu lớn nhất,D06-026571,source_A.csv,13286,2025-06-02,U025,TRUNG,P107,DRESS,WEB,COMPLETED,150,973600,445056,0.03,44,141658800,74900400,PASS,PASS,PASS,PASS,PASS,PASS,PASS,giữ lại
+Ví dụ quantity lớn (khác Top 2 doanh thu),D06-041159,source_A.csv,20580,2025-10-16,U012,BAC,P117,TOP,WEB,COMPLETED,210,380000,182400,0.05,55,75810000,37506000,PASS,PASS,PASS,PASS,PASS,PASS,PASS,giữ lại

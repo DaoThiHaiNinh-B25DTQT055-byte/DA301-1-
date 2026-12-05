@@ -1,0 +1,12 @@
+﻿metric,label,unit,store_scope_count,q3_2025,q4_2025,delta_q4_minus_q3,pct_change_vs_q3
+total_revenue,Tổng doanh thu (SUM(r)),VNĐ,30,19677736686.0,19244081639.0,-433655047.0,-0.02203785190948967
+total_gross_profit,Tổng lợi nhuận gộp (SUM(g)),VNĐ,30,9537329070.0,8626595575.0,-910733495.0,-0.09549146184593167
+total_cost,Tổng giá vốn (SUM(c)),VNĐ,30,10140407616.0,10617486064.0,477078448.0,0.04704726536310471
+gross_revenue_before_discount,Doanh thu gốc trước giảm giá,VNĐ,30,21133177900.0,21490202300.0,357024400.0,0.016894023307303916
+gross_margin,Biên lợi nhuận gộp (SUM(g)/SUM(r)),tỷ lệ,30,0.4846761201345613,0.44827265529353016,-0.03640346484103113,-0.07510884759687435
+completed_transactions,Số giao dịch COMPLETED,giao dịch,30,10082.0,9634.0,-448.0,-0.04443562785161674
+total_quantity,Tổng số lượng sản phẩm bán hoàn tất,sản phẩm,30,32534.0,33308.0,774.0,0.02379049609639147
+revenue_per_completed_txn,Doanh thu bình quân / giao dịch COMPLETED,VNĐ/giao dịch,30,1951769.1614758975,1997517.2969690678,45748.13549317024,0.023439316695923307
+gp_per_completed_txn,Lợi nhuận gộp bình quân / giao dịch COMPLETED,VNĐ/giao dịch,30,945975.9045824241,895432.382707079,-50543.52187534503,-0.05343003096644002
+weighted_discount_rate,Tỷ lệ giảm giá bình quân gia quyền,tỷ lệ,30,0.06886996460669552,0.10451835816361765,0.035648393556922134,0.5176188743598745
+exchange_request_rate,Tỷ lệ giao dịch đề nghị đổi hàng,tỷ lệ,30,0.7458837532235667,0.7455885405854266,-0.000295212638140141,-0.0003957890715065029

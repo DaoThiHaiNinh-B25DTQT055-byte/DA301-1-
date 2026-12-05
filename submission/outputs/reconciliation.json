@@ -1,0 +1,91 @@
+{
+  "status": "OK",
+  "generated_at": "2026-12-05T17:28:24.552959+00:00",
+  "source_A_rows": 24000,
+  "source_B_rows": 24480,
+  "raw_rows": 48480,
+  "clean_rows": 45120,
+  "quarantine_rows": 2880,
+  "duplicate_rows": 480,
+  "conflicting_duplicate_rows": 0,
+  "reconciled": true,
+  "pre_join_rows": 45120,
+  "post_join_rows": 45120,
+  "pre_join_sum_revenue": "77115552503",
+  "post_join_sum_revenue": "77115552503",
+  "total_revenue": "77115552503",
+  "total_cost": "40435763824",
+  "total_gross_profit": "36679788679",
+  "status_counts": {
+    "COMPLETED": 39780,
+    "RETURNED": 2285,
+    "CANCELLED": 3055
+  },
+  "quarantine_reason_individual_counts": {
+    "DISCOUNT_RATE_OUT_OF_RANGE": 480,
+    "INVALID_FK_SKU_ID": 480,
+    "INVALID_RECORD_DATE": 480,
+    "INVALID_UNIT_PRICE_TYPE": 480,
+    "MISSING_STORE_ID": 480,
+    "NON_POSITIVE_QUANTITY": 480
+  },
+  "quarantine_reason_combined_counts": {
+    "DISCOUNT_RATE_OUT_OF_RANGE": 480,
+    "INVALID_FK_SKU_ID": 480,
+    "INVALID_RECORD_DATE": 480,
+    "INVALID_UNIT_PRICE_TYPE": 480,
+    "MISSING_STORE_ID": 480,
+    "NON_POSITIVE_QUANTITY": 480
+  },
+  "outlier_summary": {
+    "total_flagged": 459,
+    "flagged_iqr": 87,
+    "flagged_p99": 459,
+    "retained_all": true,
+    "metrics": {
+      "quantity": {
+        "q1": 2.0,
+        "q3": 4.0,
+        "iqr": 2.0,
+        "iqr_upper": 10.0,
+        "p99": 7.0,
+        "count_iqr": 87,
+        "count_p99": 87
+      },
+      "unit_price": {
+        "q1": 491000.0,
+        "q3": 790400.0,
+        "iqr": 299400.0,
+        "iqr_upper": 1688600.0,
+        "p99": 973600.0,
+        "count_iqr": 0,
+        "count_p99": 0
+      },
+      "revenue": {
+        "q1": 700340.0,
+        "q3": 2378160.0,
+        "iqr": 1677820.0,
+        "iqr_upper": 7411620.0,
+        "p99": 4561235.0,
+        "count_iqr": 79,
+        "count_p99": 451
+      }
+    }
+  },
+  "events_summary": {
+    "raw_event_rows": 71977,
+    "unique_event_record_ids": 35916,
+    "clean_rows_with_events": 33724,
+    "clean_rows_without_events": 11396,
+    "excluded_non_clean_event_record_ids": 2192
+  },
+  "outputs": {
+    "clean": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\clean.csv",
+    "quarantine": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quarantine.csv",
+    "duplicates": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\duplicates.csv",
+    "outliers": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\outliers.csv",
+    "quality_report_md": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quality_report.md",
+    "quality_report_csv": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quality_report.csv",
+    "reconciliation": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\reconciliation.json"
+  }
+}
