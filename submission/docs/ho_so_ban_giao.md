@@ -1,6 +1,6 @@
 # Hồ sơ Bàn giao Đồ án DA301 — Đề 06 (Chuỗi Sắc Việt)
 
-> Ngày lập hồ sơ tự động: `2026-12-05T17:47:27.718664+00:00`.
+> Ngày lập hồ sơ tự động: `2026-12-06T09:32:23.811309+00:00`.
 
 ## 1. Trạng thái URL triển khai & Hướng dẫn truy cập
 
@@ -54,19 +54,19 @@ httpx==0.29.0
 
 ## 4. Tóm tắt Nhật ký chạy (`logs/run_log.jsonl`)
 
-Tổng số bản ghi trong `logs/run_log.jsonl`: **12** (hiển thị 12 bản ghi gần nhất):
+Tổng số bản ghi trong `logs/run_log.jsonl`: **18** (hiển thị 12 bản ghi gần nhất):
 
 | Thời điểm (UTC) | Bước | Dòng vào | Dòng ra | Thời gian (s) | Trạng thái | Ghi chú |
 |---|---|---:|---:|---:|---|---|
-| `2026-12-05 17:06:34` | `data_prep` | 48,480 | 45,120 | 2.4196 | `SUCCESS` | Reconciled 48480 = 45120 clean + 2880 quarantine + 480 duplicate. |
-| `2026-12-05 17:11:37` | `eda` | 45,120 | 39,780 | 2.5443 | `SUCCESS` | Completed EDA on 39,780 COMPLETED txns (of 45,120 clean rows); generated 6 charts and eda_narrative.md. |
-| `2026-12-05 17:12:49` | `eda` | 45,120 | 39,780 | 2.2484 | `SUCCESS` | Completed EDA on 39,780 COMPLETED txns (of 45,120 clean rows); generated 6 charts and eda_narrative.md. |
-| `2026-12-05 17:16:49` | `kpi` | 45,120 | 360 | 2.7706 | `SUCCESS` | Computed 6 KPIs across 360 (month, store_id) cells; SUM(r)=77,115,552,503, SUM(g)=36,679,788,679, attainment=96.41%. |
-| `2026-12-05 17:22:16` | `diagnose` | 45,120 | 19,716 | 2.5106 | `SUCCESS` | Diagnosed Q3 vs Q4 (30 common stores): delta_gp=-910,733,495 VND; verified category/channel/region/segment sums; generated 3 charts and insights.md. |
-| `2026-12-05 17:22:59` | `diagnose` | 45,120 | 19,716 | 2.321 | `SUCCESS` | Diagnosed Q3 vs Q4 (30 common stores): delta_gp=-910,733,495 VND; verified category/channel/region/segment sums; generated 3 charts and insights.md. |
 | `2026-12-05 17:28:24` | `data_prep` | 48,480 | 45,120 | 2.3986 | `SUCCESS` | Reconciled 48480 = 45120 clean + 2880 quarantine + 480 duplicate. |
 | `2026-12-05 17:28:27` | `eda` | 45,120 | 39,780 | 2.5008 | `SUCCESS` | Completed EDA on 39,780 COMPLETED txns (of 45,120 clean rows); generated 6 charts and eda_narrative.md. |
 | `2026-12-05 17:28:30` | `kpi` | 45,120 | 360 | 2.9767 | `SUCCESS` | Computed 6 KPIs across 360 (month, store_id) cells; SUM(r)=77,115,552,503, SUM(g)=36,679,788,679, attainment=96.41%. |
 | `2026-12-05 17:28:32` | `diagnose` | 45,120 | 19,716 | 2.568 | `SUCCESS` | Diagnosed Q3 vs Q4 (30 common stores): delta_gp=-910,733,495 VND; verified category/channel/region/segment sums; generated 3 charts and insights.md. |
 | `2026-12-05 17:28:32` | `orchestrator` | 48,480 | 45,120 | 10.6378 | `SUCCESS` | All 4 steps and 4 gates passed; outputs & state committed atomically. |
 | `2026-12-05 17:28:46` | `replay` | 1,050 | 46,120 | 12.5907 | `SUCCESS` | Replay idempotency PASS: before=45,120 -> after=46,120 (+1000 new, 50 existing); run1=4.3886s, run2=3.9346s; 2026-01 target=NA. |
+| `2026-12-06 09:30:59` | `data_prep` | 48,480 | 45,120 | 2.4316 | `SUCCESS` | Reconciled 48480 = 45120 clean + 2880 quarantine + 480 duplicate. |
+| `2026-12-06 09:31:02` | `eda` | 45,120 | 39,780 | 2.5427 | `SUCCESS` | Completed EDA on 39,780 COMPLETED txns (of 45,120 clean rows); generated 6 charts and eda_narrative.md. |
+| `2026-12-06 09:31:05` | `kpi` | 45,120 | 360 | 2.9431 | `SUCCESS` | Computed 6 KPIs across 360 (month, store_id) cells; SUM(r)=77,115,552,503, SUM(g)=36,679,788,679, attainment=96.41%. |
+| `2026-12-06 09:31:08` | `diagnose` | 45,120 | 19,716 | 2.6214 | `SUCCESS` | Diagnosed Q3 vs Q4 (30 common stores): delta_gp=-910,733,495 VND; verified category/channel/region/segment sums; generated 3 charts and insights.md. |
+| `2026-12-06 09:31:08` | `orchestrator` | 48,480 | 45,120 | 10.9754 | `SUCCESS` | All 4 steps and 4 gates passed; outputs & state committed atomically. |
+| `2026-12-06 09:31:21` | `replay` | 1,050 | 46,120 | 12.458 | `SUCCESS` | Replay idempotency PASS: before=45,120 -> after=46,120 (+1000 new, 50 existing); run1=4.3034s, run2=3.8981s; 2026-01 target=NA. |

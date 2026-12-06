@@ -568,7 +568,7 @@ export default function HomePage() {
                               {isRate
                                 ? `${Number(r.delta_q4_minus_q3) > 0 ? "+" : ""}${(
                                     Number(r.delta_q4_minus_q3) * 100
-                                  ).toFixed(2)} đ%`
+                                  ).toFixed(2)} điểm %`
                                 : fmtSignedVnd(r.delta_q4_minus_q3)}
                             </td>
                             <td className="px-3 py-2 text-right font-mono">
@@ -637,7 +637,7 @@ export default function HomePage() {
                           </td>
                           <td className="px-3 py-2 text-right font-mono">
                             {Number(r.delta_weighted_discount) > 0 ? "+" : ""}
-                            {(Number(r.delta_weighted_discount) * 100).toFixed(2)} đ%
+                            {(Number(r.delta_weighted_discount) * 100).toFixed(2)} điểm %
                           </td>
                           <td className="px-3 py-2 text-right font-mono">
                             {fmtSignedVnd(r.volume_effect_vnd)}
@@ -653,6 +653,10 @@ export default function HomePage() {
                     </tbody>
                   </table>
                 </div>
+                <p className="mt-1.5 text-[11px] italic text-slate-600">
+                  Chú thích dấu: &ldquo;% đóng góp Δ&rdquo; dương nghĩa là nhóm đó góp vào mức GIẢM
+                  của lợi nhuận gộp; âm nghĩa là bù lại.
+                </p>
               </div>
             ))}
 

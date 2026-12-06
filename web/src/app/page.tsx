@@ -3,13 +3,18 @@
 import React, { useEffect, useState } from "react";
 import {
   apiUrl,
+  DISPLAY_API_URL,
+  executeWithServerWake,
   fetchRunLogs,
   fmtBytes,
+  fmtElapsed,
   fmtPct,
   fmtSignedPct,
   fmtSignedVnd,
   fmtVnd,
+  GITHUB_REPO_URL,
   LogEntry,
+  parseMissingSchemaDetails,
   ReplayResponse,
   runAgentPipeline,
   runReplayBatch,
@@ -17,6 +22,7 @@ import {
   uploadFiles,
   validateBuiltin,
   ValidationResponse,
+  VERCEL_APP_URL,
 } from "@/lib/api";
 import { MarkdownView } from "@/components/MarkdownView";
 
@@ -79,6 +85,9 @@ export default function HomePage() {
   const [replayData, setReplayData] = useState<ReplayResponse | null>(null);
   const [replayError, setReplayError] = useState<string | null>(null);
 
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [wakeMessage, setWakeMessage] = useState<string | null>(null);
+
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
   const [reportDoc, setReportDoc] = useState<
     "insights" | "quality_report" | "eda_narrative" | "kpi_definitions" | "test_report"
@@ -88,17 +97,37 @@ export default function HomePage() {
   const [loadingLogs, setLoadingLogs] = useState(false);
   const [includeProjectLog, setIncludeProjectLog] = useState(false);
 
+  const isBusy = running || replaying;
+
+  useEffect(() => {
+    if (!isBusy) return;
+    setElapsedSec(0);
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - startedAt) / 1000));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [isBusy]);
+
   async function handleSelectBuiltin() {
     setMode("builtin");
     setValidating(true);
     setRunError(null);
+    setWakeMessage(null);
     try {
-      const v = await validateBuiltin();
+      const v = await executeWithServerWake(() => validateBuiltin(), {
+        onWaking: (attempt, max) =>
+          setWakeMessage(
+            `Đang đánh thức máy chủ... (thử /api/health lần ${attempt}/${max}, cách nhau 20 giây)`
+          ),
+        onRetrying: () => setWakeMessage("Máy chủ đã phản hồi, đang kiểm tra lại dữ liệu..."),
+      });
       setValidation(v);
     } catch (err) {
       setRunError(err instanceof Error ? err.message : "Lỗi kiểm tra bộ dữ liệu sẵn có.");
     } finally {
       setValidating(false);
+      setWakeMessage(null);
     }
   }
 
@@ -108,32 +137,64 @@ export default function HomePage() {
     setMode("upload");
     setValidating(true);
     setRunError(null);
+    setWakeMessage(null);
     try {
-      const v = await uploadFiles(files, uploadId);
+      const v = await executeWithServerWake(() => uploadFiles(files, uploadId), {
+        onWaking: (attempt, max) =>
+          setWakeMessage(
+            `Đang đánh thức máy chủ... (thử /api/health lần ${attempt}/${max}, cách nhau 20 giây)`
+          ),
+        onRetrying: () => setWakeMessage("Máy chủ đã phản hồi, đang tải tệp lên lại..."),
+      });
       setValidation(v);
       if (v.upload_id) setUploadId(v.upload_id);
     } catch (err) {
       setRunError(err instanceof Error ? err.message : "Lỗi tải lên tệp.");
     } finally {
       setValidating(false);
+      setWakeMessage(null);
     }
   }
 
   async function handleRunAgent() {
     setRunning(true);
     setRunError(null);
+    setWakeMessage(null);
     try {
-      const res = await runAgentPipeline({ mode, sessionId, uploadId });
+      const res = await executeWithServerWake(
+        () => runAgentPipeline({ mode, sessionId, uploadId }),
+        {
+          onWaking: (attempt, max) =>
+            setWakeMessage(
+              `Đang đánh thức máy chủ... (thử /api/health lần ${attempt}/${max}, cách nhau 20 giây)`
+            ),
+          onRetrying: () => setWakeMessage("Máy chủ đã sẵn sàng, đang chạy lại Agent..."),
+        }
+      );
       setSessionId(res.session_id);
-      setRunData(res);
+      setRunData((prev) => {
+        if (res.pipeline.status !== "SUCCESS" && !res.reconciliation && prev?.reconciliation) {
+          return {
+            ...prev,
+            session_id: res.session_id,
+            has_preserved_previous_results: true,
+            pipeline: {
+              ...res.pipeline,
+              preserved_previous_outputs_and_state: true,
+            },
+          };
+        }
+        return res;
+      });
       if (res.pipeline.status === "SUCCESS") {
         setActiveTab("overview");
       }
       await loadLogs(res.session_id, includeProjectLog);
     } catch (err) {
-      setRunError(err instanceof Error ? err.message : "Lỗi khi chạy Agent.");
+      setRunError(err instanceof Error ? err.message : "Lỗi mạng khi chạy Agent.");
     } finally {
       setRunning(false);
+      setWakeMessage(null);
     }
   }
 
@@ -141,15 +202,26 @@ export default function HomePage() {
     if (!sessionId) return;
     setReplaying(true);
     setReplayError(null);
+    setWakeMessage(null);
     try {
-      const res = await runReplayBatch({ sessionId, mode, uploadId });
+      const res = await executeWithServerWake(
+        () => runReplayBatch({ sessionId, mode, uploadId }),
+        {
+          onWaking: (attempt, max) =>
+            setWakeMessage(
+              `Đang đánh thức máy chủ... (thử /api/health lần ${attempt}/${max}, cách nhau 20 giây)`
+            ),
+          onRetrying: () => setWakeMessage("Máy chủ đã sẵn sàng, đang chạy lại Replay..."),
+        }
+      );
       setReplayData(res);
       setActiveTab("replay");
       await loadLogs(sessionId, includeProjectLog);
     } catch (err) {
-      setReplayError(err instanceof Error ? err.message : "Lỗi khi chạy Replay.");
+      setReplayError(err instanceof Error ? err.message : "Lỗi mạng khi chạy Replay.");
     } finally {
       setReplaying(false);
+      setWakeMessage(null);
     }
   }
 
@@ -179,6 +251,11 @@ export default function HomePage() {
   const kpiOverall = runData?.kpi?.overall?.[0] || null;
   const recon = runData?.reconciliation || null;
   const pipeline = runData?.pipeline || null;
+  const hasPriorValidResults = Boolean(recon && kpiOverall);
+  const validationMissing = parseMissingSchemaDetails(validation?.schema_error);
+  const g1FailureInfo = parseMissingSchemaDetails(
+    pipeline?.error || pipeline?.gates?.G1?.detail || null
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
@@ -221,8 +298,9 @@ export default function HomePage() {
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <button
             type="button"
+            disabled={isBusy}
             onClick={() => void handleSelectBuiltin()}
-            className={`rounded-lg border p-4 text-left transition ${
+            className={`rounded-lg border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-60 ${
               mode === "builtin"
                 ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
                 : "border-slate-200 hover:bg-slate-50"
@@ -238,7 +316,9 @@ export default function HomePage() {
           </button>
 
           <label
-            className={`cursor-pointer rounded-lg border p-4 text-left transition ${
+            className={`rounded-lg border p-4 text-left transition ${
+              isBusy ? "cursor-not-allowed opacity-60" : "cursor-pointer"
+            } ${
               mode === "upload"
                 ? "border-blue-600 bg-blue-50/70 ring-1 ring-blue-600"
                 : "border-slate-200 hover:bg-slate-50"
@@ -254,9 +334,10 @@ export default function HomePage() {
             <input
               type="file"
               multiple
+              disabled={isBusy}
               accept=".csv,.json"
               onChange={(e) => void handleFileUpload(e)}
-              className="mt-2 block w-full text-xs text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-blue-700"
+              className="mt-2 block w-full text-xs text-slate-600 file:mr-3 file:rounded file:border-0 file:bg-blue-600 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-white hover:file:bg-blue-700 disabled:cursor-not-allowed"
             />
           </label>
         </div>
@@ -277,11 +358,27 @@ export default function HomePage() {
             >
               <strong>
                 Trạng thái Schema (G1):{" "}
-                {validation.schema_valid ? "HỢP LỆ — Sẵn sàng chạy Agent" : "KHÔNG HỢP LỆ"}
+                {validation.schema_valid ? "HỢP LỆ — Sẵn sàng chạy Agent" : "KHÔNG HỢP LỆ (THIẾU CỘT / TỆP)"}
               </strong>
               <div className="mt-0.5">
                 {validation.schema_valid ? validation.gate_g1_detail : validation.schema_error}
               </div>
+              {!validation.schema_valid && validationMissing.missingColumns.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold">
+                    Tên cột thiếu
+                    {validationMissing.fileName ? ` trong ${validationMissing.fileName}` : ""}:
+                  </span>
+                  {validationMissing.missingColumns.map((col) => (
+                    <code
+                      key={col}
+                      className="rounded border border-rose-300 bg-white px-2 py-0.5 font-mono font-bold text-rose-800"
+                    >
+                      {col}
+                    </code>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
@@ -313,20 +410,24 @@ export default function HomePage() {
         <div className="mt-5 flex flex-wrap items-center gap-3">
           <button
             type="button"
-            disabled={running || validating}
+            disabled={isBusy || validating}
             onClick={() => void handleRunAgent()}
             className="rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {running ? "Đang chạy Agent (4 Skills + 4 Chốt)..." : "Chạy Agent"}
+            {running
+              ? `Đang chạy Agent (${fmtElapsed(elapsedSec)})...`
+              : "Chạy Agent"}
           </button>
 
           <button
             type="button"
-            disabled={replaying || !sessionId || pipeline?.status !== "SUCCESS"}
+            disabled={isBusy || validating || !sessionId || !hasPriorValidResults}
             onClick={() => void handleRunReplay()}
             className="rounded-lg border border-indigo-600 bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 transition hover:bg-indigo-50 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {replaying ? "Đang chạy Replay (2 lần)..." : "Chạy Replay (replay_batch.csv)"}
+            {replaying
+              ? `Đang chạy Replay (${fmtElapsed(elapsedSec)})...`
+              : "Chạy Replay (replay_batch.csv)"}
           </button>
 
           {sessionId && runData && runData.downloadables.length > 0 && (
@@ -338,6 +439,31 @@ export default function HomePage() {
             </a>
           )}
         </div>
+
+        {(isBusy || wakeMessage) && (
+          <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-xs text-blue-950">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-semibold">
+                <span className="inline-block h-2.5 w-2.5 animate-pulse rounded-full bg-blue-600" />
+                <span>
+                  {isBusy
+                    ? "Đang xử lý toàn bộ 48.480 dòng, mất khoảng 1–2 phút. Lần đầu máy chủ miễn phí có thể cần thêm khoảng 1 phút để khởi động."
+                    : wakeMessage}
+                </span>
+              </div>
+              {isBusy && (
+                <span className="rounded bg-white px-2.5 py-1 font-mono text-xs font-bold text-blue-800 ring-1 ring-blue-200">
+                  Thời gian: {fmtElapsed(elapsedSec)} ({elapsedSec}s)
+                </span>
+              )}
+            </div>
+            {isBusy && wakeMessage && (
+              <div className="mt-2 rounded border border-amber-300 bg-amber-50 px-3 py-1.5 font-medium text-amber-900">
+                {wakeMessage}
+              </div>
+            )}
+          </div>
+        )}
 
         {runError && (
           <div className="mt-3 rounded-lg border border-rose-300 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-900">
@@ -371,13 +497,29 @@ export default function HomePage() {
                 Pipeline dừng tại chốt {pipeline.failed_gate || "N/A"} — Trạng thái:{" "}
                 {statusVi(pipeline.status)}
               </div>
-              <div className="mt-1">{pipeline.error}</div>
-              {pipeline.preserved_previous_outputs_and_state && (
-                <div className="mt-1.5 font-medium text-emerald-800">
-                  ✓ Đã bảo toàn nguyên vẹn kết quả hợp lệ (outputs/ và state/) của lần chạy trước
-                  đó.
+              {pipeline.failed_gate === "G1" && g1FailureInfo.missingColumns.length > 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  <span className="font-semibold">
+                    Tên cột thiếu
+                    {g1FailureInfo.fileName ? ` trong ${g1FailureInfo.fileName}` : ""}:
+                  </span>
+                  {g1FailureInfo.missingColumns.map((col) => (
+                    <code
+                      key={col}
+                      className="rounded border border-rose-300 bg-white px-2 py-0.5 font-mono font-bold text-rose-800"
+                    >
+                      {col}
+                    </code>
+                  ))}
                 </div>
               )}
+              <div className="mt-1.5">{pipeline.error}</div>
+              <div className="mt-2 rounded border border-emerald-200 bg-emerald-50 px-3 py-1.5 font-semibold text-emerald-900">
+                ✓ Chạy dừng, kết quả hợp lệ trước đó được giữ nguyên.
+                {hasPriorValidResults
+                  ? " Bạn vẫn có thể xem toàn bộ kết quả hợp lệ của lần chạy trước ở các thẻ bên dưới."
+                  : " (Chưa có kết quả hợp lệ trước đó trong phiên này.)"}
+              </div>
             </div>
           )}
 
@@ -465,11 +607,28 @@ export default function HomePage() {
 
       {/* Tab Contents */}
       <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-        {!runData && activeTab !== "logs" && (
+        {!hasPriorValidResults && activeTab !== "logs" && (
           <div className="py-10 text-center text-sm text-slate-500">
-            Chưa có kết quả trong phiên hiện tại. Hãy chọn nguồn dữ liệu ở trên và bấm{" "}
-            <strong className="text-slate-800">&ldquo;Chạy Agent&rdquo;</strong> để sinh số liệu
-            trực tiếp từ mã Python.
+            {pipeline && pipeline.status !== "SUCCESS" ? (
+              <>
+                Chạy dừng ở chốt <strong>{pipeline.failed_gate || "kiểm tra"}</strong> và chưa có
+                kết quả hợp lệ trước đó trong phiên này. Hãy chọn lại bộ dữ liệu hợp lệ rồi bấm{" "}
+                <strong className="text-slate-800">&ldquo;Chạy Agent&rdquo;</strong>.
+              </>
+            ) : (
+              <>
+                Chưa có kết quả trong phiên hiện tại. Hãy chọn nguồn dữ liệu ở trên và bấm{" "}
+                <strong className="text-slate-800">&ldquo;Chạy Agent&rdquo;</strong> để sinh số
+                liệu trực tiếp từ mã Python.
+              </>
+            )}
+          </div>
+        )}
+
+        {pipeline && pipeline.status !== "SUCCESS" && hasPriorValidResults && activeTab !== "logs" && (
+          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900">
+            <strong>Đang hiển thị kết quả hợp lệ được giữ nguyên từ lần chạy trước đó</strong> (lần
+            chạy gần nhất đã dừng tại chốt {pipeline.failed_gate || "kiểm tra"}).
           </div>
         )}
 
@@ -568,7 +727,7 @@ export default function HomePage() {
                               {isRate
                                 ? `${Number(r.delta_q4_minus_q3) > 0 ? "+" : ""}${(
                                     Number(r.delta_q4_minus_q3) * 100
-                                  ).toFixed(2)} đ%`
+                                  ).toFixed(2)} điểm %`
                                 : fmtSignedVnd(r.delta_q4_minus_q3)}
                             </td>
                             <td className="px-3 py-2 text-right font-mono">
@@ -637,7 +796,7 @@ export default function HomePage() {
                           </td>
                           <td className="px-3 py-2 text-right font-mono">
                             {Number(r.delta_weighted_discount) > 0 ? "+" : ""}
-                            {(Number(r.delta_weighted_discount) * 100).toFixed(2)} đ%
+                            {(Number(r.delta_weighted_discount) * 100).toFixed(2)} điểm %
                           </td>
                           <td className="px-3 py-2 text-right font-mono">
                             {fmtSignedVnd(r.volume_effect_vnd)}
@@ -653,6 +812,13 @@ export default function HomePage() {
                     </tbody>
                   </table>
                 </div>
+                <p className="mt-1.5 rounded border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] text-slate-700">
+                  <strong>Chú thích dấu (% đóng góp Δ):</strong> Khi tổng Δ lợi nhuận gộp âm (Q4
+                  thấp hơn Q3), giá trị <code>% đóng góp Δ</code> <strong>dương (+)</strong> nghĩa
+                  là nhóm đó góp vào mức <strong>GIẢM</strong> của lợi nhuận gộp; giá trị{" "}
+                  <strong>âm (−)</strong> nghĩa là nhóm đó tăng lên và <strong>bù lại</strong> một
+                  phần mức giảm chung.
+                </p>
               </div>
             ))}
 
@@ -714,7 +880,7 @@ export default function HomePage() {
         )}
 
         {/* TAB 3: CHARTS */}
-        {activeTab === "charts" && runData && (
+        {activeTab === "charts" && runData && hasPriorValidResults && (
           <div className="grid gap-5 lg:grid-cols-2">
             {runData.charts.map((c) => (
               <div key={c.name} className="rounded-lg border border-slate-200 p-3">
@@ -741,7 +907,7 @@ export default function HomePage() {
         )}
 
         {/* TAB 4: REPORTS */}
-        {activeTab === "reports" && runData && (
+        {activeTab === "reports" && runData && hasPriorValidResults && (
           <div>
             <div className="mb-4 flex flex-wrap gap-2">
               {(
@@ -772,7 +938,7 @@ export default function HomePage() {
         )}
 
         {/* TAB 5: REPLAY */}
-        {activeTab === "replay" && runData && (
+        {activeTab === "replay" && runData && hasPriorValidResults && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -786,13 +952,32 @@ export default function HomePage() {
               </div>
               <button
                 type="button"
-                disabled={replaying || !sessionId || pipeline?.status !== "SUCCESS"}
+                disabled={isBusy || validating || !sessionId || !hasPriorValidResults}
                 onClick={() => void handleRunReplay()}
-                className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-40"
+                className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {replaying ? "Đang chạy Replay..." : "Chạy Replay ngay"}
+                {replaying
+                  ? `Đang chạy Replay (${fmtElapsed(elapsedSec)})...`
+                  : "Chạy Replay ngay"}
               </button>
             </div>
+
+            {replaying && (
+              <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs text-indigo-950">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    Đang xử lý toàn bộ 48.480 dòng, mất khoảng 1–2 phút. Lần đầu máy chủ miễn phí
+                    có thể cần thêm khoảng 1 phút để khởi động.
+                  </span>
+                  <span className="font-mono font-bold">
+                    Thời gian: {fmtElapsed(elapsedSec)} ({elapsedSec}s)
+                  </span>
+                </div>
+                {wakeMessage && (
+                  <div className="mt-1.5 font-semibold text-amber-800">{wakeMessage}</div>
+                )}
+              </div>
+            )}
 
             {replayError && (
               <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
@@ -812,7 +997,7 @@ export default function HomePage() {
         )}
 
         {/* TAB 6: DOWNLOADS */}
-        {activeTab === "downloads" && runData && sessionId && (
+        {activeTab === "downloads" && runData && sessionId && hasPriorValidResults && (
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
               <div>
@@ -937,6 +1122,54 @@ export default function HomePage() {
           </div>
         )}
       </div>
+
+      {/* Footer */}
+      <footer className="mt-8 rounded-xl border border-slate-200 bg-white px-5 py-4 text-xs text-slate-600 shadow-sm">
+        <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+          <div>
+            <span className="font-semibold text-slate-800">
+              DA301 Đề 06 — Data Analytics Agent (Chuỗi thời trang giả lập Sắc Việt)
+            </span>
+            <span className="mx-2 text-slate-300">|</span>
+            <a
+              href={VERCEL_APP_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-700 underline hover:text-blue-900"
+            >
+              Giao diện ({VERCEL_APP_URL})
+            </a>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <a
+              href={GITHUB_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-blue-700 underline hover:text-blue-900"
+            >
+              GitHub Repository
+            </a>
+            <span className="text-slate-300">•</span>
+            <a
+              href={DISPLAY_API_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-medium text-blue-700 underline hover:text-blue-900"
+            >
+              API Render ({DISPLAY_API_URL})
+            </a>
+            <span className="text-slate-300">•</span>
+            <a
+              href={`${DISPLAY_API_URL}/api/health`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-mono text-[11px] text-slate-600 underline hover:text-slate-900"
+            >
+              /api/health
+            </a>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

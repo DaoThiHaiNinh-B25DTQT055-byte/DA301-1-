@@ -1,7 +1,23 @@
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE_URL || "").replace(/\/$/, "");
+export const DEFAULT_RENDER_API_URL = "https://da301-de06-sac-viet-api.onrender.com";
+export const GITHUB_REPO_URL = "https://github.com/DaoThiHaiNinh-B25DTQT055-byte/DA301-1-";
+export const VERCEL_APP_URL = "https://da3011.vercel.app";
+export const DISPLAY_API_URL = API_BASE || DEFAULT_RENDER_API_URL;
 
 export function apiUrl(path: string): string {
   return `${API_BASE}${path}`;
+}
+
+export class ApiError extends Error {
+  status?: number;
+  isNetworkOrServerError: boolean;
+
+  constructor(message: string, status?: number) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.isNetworkOrServerError = !status || status >= 500 || status === 408 || status === 429;
+  }
 }
 
 export interface FileCheckItem {
@@ -114,10 +130,91 @@ export interface LogEntry {
   _source?: string;
 }
 
+export interface ParsedSchemaError {
+  fileName: string | null;
+  missingColumns: string[];
+  rawMessage: string;
+}
+
+export function parseMissingSchemaDetails(message: string | null | undefined): ParsedSchemaError {
+  const rawMessage = (message || "").trim();
+  if (!rawMessage) {
+    return { fileName: null, missingColumns: [], rawMessage: "" };
+  }
+
+  const fileMatch = rawMessage.match(/([A-Za-z0-9_.-]+\.(?:csv|json))/i);
+  const fileName = fileMatch ? fileMatch[1] : null;
+
+  const listMatch = rawMessage.match(/\[([^\]]+)\]/);
+  const missingColumns = listMatch
+    ? listMatch[1]
+        .split(",")
+        .map((token) => token.trim().replace(/^['"]|['"]$/g, ""))
+        .filter(Boolean)
+    : [];
+
+  return { fileName, missingColumns, rawMessage };
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function checkHealth(): Promise<boolean> {
+  try {
+    const res = await fetch(apiUrl("/api/health"), { cache: "no-store" });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function wakeUpServer(
+  onAttempt?: (attempt: number, maxAttempts: number) => void,
+  maxAttempts = 3,
+  delayMs = 20000
+): Promise<boolean> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+    onAttempt?.(attempt, maxAttempts);
+    const ok = await checkHealth();
+    if (ok) return true;
+    if (attempt < maxAttempts) {
+      await sleep(delayMs);
+    }
+  }
+  return false;
+}
+
+export async function executeWithServerWake<T>(
+  action: () => Promise<T>,
+  callbacks?: {
+    onWaking?: (attempt: number, maxAttempts: number) => void;
+    onRetrying?: () => void;
+  }
+): Promise<T> {
+  try {
+    return await action();
+  } catch (err) {
+    if (err instanceof ApiError && !err.isNetworkOrServerError) {
+      throw err;
+    }
+
+    const awake = await wakeUpServer(callbacks?.onWaking, 3, 20000);
+    if (!awake) {
+      throw new ApiError(
+        "Không thể kết nối tới máy chủ API sau 3 lần thử đánh thức (/api/health, cách nhau 20 giây). Vui lòng kiểm tra kết nối mạng hoặc thử lại sau ít phút."
+      );
+    }
+
+    callbacks?.onRetrying?.();
+    return await action();
+  }
+}
+
 export async function validateBuiltin(): Promise<ValidationResponse> {
-  const res = await fetch(apiUrl("/api/validate-builtin"));
+  const res = await fetch(apiUrl("/api/validate-builtin"), { cache: "no-store" });
   if (!res.ok) {
-    throw new Error(`Lỗi kiểm tra bộ dữ liệu sẵn có (${res.status})`);
+    throw new ApiError(`Lỗi kiểm tra bộ dữ liệu sẵn có (${res.status})`, res.status);
   }
   return res.json();
 }
@@ -128,7 +225,7 @@ export async function uploadFiles(files: FileList, uploadId?: string): Promise<V
   if (uploadId) form.append("upload_id", uploadId);
   const res = await fetch(apiUrl("/api/upload"), { method: "POST", body: form });
   if (!res.ok) {
-    throw new Error(`Lỗi tải lên tệp (${res.status})`);
+    throw new ApiError(`Lỗi tải lên tệp (${res.status})`, res.status);
   }
   return res.json();
 }
@@ -145,7 +242,7 @@ export async function runAgentPipeline(params: {
   const res = await fetch(apiUrl("/api/run"), { method: "POST", body: form });
   if (!res.ok) {
     const txt = await res.text();
-    throw new Error(`Lỗi chạy Agent (${res.status}): ${txt}`);
+    throw new ApiError(`Lỗi chạy Agent (${res.status}): ${txt}`, res.status);
   }
   return res.json();
 }
@@ -162,7 +259,7 @@ export async function runReplayBatch(params: {
   const res = await fetch(apiUrl("/api/replay"), { method: "POST", body: form });
   if (!res.ok) {
     const txt = await res.text();
-    throw new Error(`Lỗi chạy Replay (${res.status}): ${txt}`);
+    throw new ApiError(`Lỗi chạy Replay (${res.status}): ${txt}`, res.status);
   }
   return res.json();
 }
@@ -174,9 +271,9 @@ export async function fetchRunLogs(
   const qs = new URLSearchParams();
   if (sessionId) qs.set("session_id", sessionId);
   if (includeProjectLog) qs.set("include_project_log", "true");
-  const res = await fetch(apiUrl(`/api/logs?${qs.toString()}`));
+  const res = await fetch(apiUrl(`/api/logs?${qs.toString()}`), { cache: "no-store" });
   if (!res.ok) {
-    throw new Error(`Không tải được nhật ký (${res.status})`);
+    throw new ApiError(`Không tải được nhật ký (${res.status})`, res.status);
   }
   return res.json();
 }
@@ -218,4 +315,10 @@ export function fmtBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function fmtElapsed(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }

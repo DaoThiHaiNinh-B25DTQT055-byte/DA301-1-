@@ -1,8 +1,12 @@
 {
   "H1_Q3_Q4": {
     "statement": "Trong Q3 và Q4/2025, nhóm collection_age_days > 90 có tỷ lệ giảm giá gia quyền cao hơn và biên lợi nhuận gộp thấp hơn nhóm <= 90 ngày.",
+    "decision_rule": "Nếu |Spearman rho| < 0.1 và p > 0.05 và |chênh lệch giảm giá gia quyền| < 1 điểm % -> KHÔNG ĐƯỢC ỦNG HỘ; nếu chênh lệch >= 1 điểm %, biên giảm và có ý nghĩa thống kê (p < 0.05) -> ĐƯỢC ỦNG HỘ.",
     "periods": {
       "2025-Q3": {
+        "n_valid_pairs": 10082,
+        "spearman_rho": 0.006707,
+        "spearman_p_value": 0.5006924644303522,
         "n_gt90": 7751,
         "n_le90": 2331,
         "weighted_discount_gt90": 0.0691630618638775,
@@ -17,6 +21,9 @@
         "statistically_significant_alpha_0_05": false
       },
       "2025-Q4": {
+        "n_valid_pairs": 9634,
+        "spearman_rho": 0.014504,
+        "spearman_p_value": 0.15459743413128232,
         "n_gt90": 7425,
         "n_le90": 2209,
         "weighted_discount_gt90": 0.10473949309516467,
@@ -31,6 +38,9 @@
         "statistically_significant_alpha_0_05": false
       },
       "2025-Q3_Q4": {
+        "n_valid_pairs": 19716,
+        "spearman_rho": 0.012503,
+        "spearman_p_value": 0.07916761861779559,
         "n_gt90": 15176,
         "n_le90": 4540,
         "weighted_discount_gt90": 0.08718546087246166,
@@ -45,17 +55,20 @@
         "statistically_significant_alpha_0_05": false
       }
     },
-    "conclusion": "Không ủng hộ H1 ở cấp Q3–Q4/2025 (chênh lệch giảm giá và biên gộp giữa nhóm > 90 ngày và <= 90 ngày rất nhỏ và không có ý nghĩa thống kê ở mức α = 0.05)",
-    "limitations": "Phân tích quan sát trên dữ liệu bán hàng lịch sử, chưa kiểm soát biến nhiễu theo từng SKU cụ thể và chưa có bằng chứng thí nghiệm nhân quả."
+    "conclusion": "KHÔNG ĐƯỢC ỦNG HỘ",
+    "limitations": "Phân tích quan sát trên dữ liệu giả lập năm 2025, chưa kiểm soát biến nhiễu theo từng SKU và tương quan không chứng minh quan hệ nhân quả."
   },
   "H2_Q3_Q4": {
-    "statement": "Giữa Q3 và Q4/2025, thay đổi lợi nhuận gộp đến từ cả mức giảm giá và cơ cấu nhóm hàng/kênh bán, không chỉ do khối lượng.",
+    "statement": "Giữa Q3 và Q4/2025, biến động lợi nhuận gộp gắn với cả mức giảm giá và cơ cấu nhóm hàng/kênh bán, không chỉ riêng khối lượng.",
+    "decision_rule": "Nếu |hiệu ứng giảm giá| / |ΔGP| >= 5% và (|hiệu ứng cơ cấu nhóm hàng| hoặc |hiệu ứng cơ cấu kênh|) / |ΔGP| >= 1% -> ĐƯỢC ỦNG HỘ; ngược lại -> KHÔNG ĐƯỢC ỦNG HỘ.",
     "total_delta_gp_vnd": -910733495,
     "category_mechanism_totals": {
       "scale_volume_effect_vnd": 226897790.01,
       "category_share_mix_effect_vnd": -16165171.72,
       "discount_effect_vnd": -764438586.87,
       "price_cost_mix_effect_vnd": -357027526.42,
+      "discount_abs_share_of_delta_gp": 0.839366,
+      "mix_abs_share_of_delta_gp": 0.01775,
       "reconciled_total_vnd": -910733495.0
     },
     "channel_mechanism_totals": {
@@ -63,9 +76,11 @@
       "channel_share_mix_effect_vnd": -1946356.23,
       "discount_effect_vnd": -766169384.19,
       "price_cost_mix_effect_vnd": -369515544.58,
+      "discount_abs_share_of_delta_gp": 0.841266,
+      "mix_abs_share_of_delta_gp": 0.002137,
       "reconciled_total_vnd": -910733494.99
     },
-    "conclusion": "Ủng hộ H2",
-    "limitations": "Phân rã theo chiều category và theo chiều channel là hai lát cắt độc lập của cùng một tổng ΔGP (tuyệt đối không cộng gộp hai chiều); phân rã cộng tính mô tả đóng góp kế toán/quan sát chứ không chứng minh quan hệ nhân quả giữa chiết khấu và cầu tiêu thụ."
+    "conclusion": "ĐƯỢC ỦNG HỘ",
+    "limitations": "Phân rã theo chiều category và theo chiều channel là hai lát cắt độc lập của cùng một tổng ΔGP (tuyệt đối không cộng gộp hai chiều); phân rã cộng tính là phép kế toán mô tả đóng góp số học chứ không chứng minh quan hệ nhân quả giữa chiết khấu và sức cầu."
   }
 }

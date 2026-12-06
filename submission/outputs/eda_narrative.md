@@ -36,19 +36,21 @@
 - **Tập quan sát (`eda_correlation.json`)**: Toàn bộ **39,780** cặp giá trị hợp lệ trên giao dịch `COMPLETED` (0 giá trị khuyết).
 - **Hệ số chính — Spearman**: `ρ = 0.0037` (`p-value = 0.4597`), cho thấy không có ý nghĩa thống kê ở mức α = 0.05 (|ρ| = 0.0037 ≈ 0): trong bộ dữ liệu 2025, không tồn tại mối tương quan đơn điệu rõ rệt giữa tuổi bộ sưu tập và tỷ lệ giảm giá.
 - **Hệ số đối chiếu — Pearson**: `r = 0.0038` (`p-value = 0.4543`).
-- **Lý do chọn Spearman làm chỉ số chính**: Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá có thể đơn điệu phi tuyến (giảm giá tăng theo bậc tuổi tồn kho chứ không tuyến tính đều). Hệ số Pearson được tính kèm để đối chiếu mức độ tuyến tính. Trên thực tế dữ liệu, `discount_rate` nằm trong đoạn `[0.00, 0.27]`, có tới **6,141** giao dịch (15.44%) giảm giá đúng `0%` và độ lệch phân phối `skewness = 0.68`.
+- **Lý do chọn Spearman làm chỉ số chính**: Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá có thể đơn điệu phi tuyến thay vì tuyến tính đều. Hệ số Pearson được tính kèm để đối chiếu. Trên thực tế dữ liệu, `discount_rate` nằm trong đoạn `[0.00, 0.27]`, có tới **6,141** giao dịch (15.44%) giảm giá đúng `0%` và độ lệch phân phối `skewness = 0.68`.
+- **Giới hạn diễn giải tương quan (giá trị trùng / ties)**: Biến `discount_rate` chỉ có **11 mức giá trị rời rạc** trên `39,780` giao dịch `COMPLETED`, dẫn tới **39,780/39,780** bản ghi (100.00%) nằm trong các nhóm giá trị trùng và tỷ lệ cặp trùng đạt **14.74%**. Do hệ số Spearman gặp nhiều giá trị trùng (ties), việc `ρ = 0.0037` gần 0 (`p = 0.4597`) **chỉ có nghĩa là không có liên hệ đơn điệu đáng kể** giữa hai biến, **không phủ nhận mọi dạng quan hệ khác** (phi đơn điệu, theo ngưỡng hoặc quan hệ có điều kiện theo từng kênh/nhóm hàng).
 
-## 4. Kiểm tra chi tiết các giao dịch ngoại lai điển hình (`eda_outliers_cases.csv`)
+## 4. Kiểm tra chi tiết 3 giao dịch doanh thu lớn nhất và ngoại lai điển hình (`eda_outliers_cases.csv`)
 
-Toàn bộ 459 ngoại lai gắn cờ ở bước `data_prep` đều nằm trong miền nghiệp vụ hợp lệ. Dưới đây là 2 giao dịch doanh thu lớn nhất và 1 ví dụ `quantity` lớn khác biệt:
+Toàn bộ `459` ngoại lai gắn cờ ở bước `data_prep` đều nằm trong miền nghiệp vụ hợp lệ. Bảng dưới đây kiểm tra từng quy tắc hợp lệ và so sánh với ngưỡng **`P99 = 4,636,000 VNĐ`** cho **3 giao dịch có doanh thu lớn nhất** (kèm 1 ví dụ `quantity` lớn khác biệt):
 
-| Vai trò | `record_id` | Nguồn (`file:row`) | Ngày | Vùng / Nhóm / Kênh | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | `gross_profit` (VNĐ) | Kiểm tra quy tắc | Kết luận |
-|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|
-| Top 1 doanh thu lớn nhất | `D06-004689` | `source_A.csv:2345` | 2025-10-30 | NAM / TOP / WEB | 210 | 758,100 | 3.0% | 154,424,970 | 75,582,570 | Khóa/FK:PASS, Kênh/TT:PASS, SL:PASS, Giá/Vốn:PASS, GG:PASS, Tuổi:PASS, CT:PASS | **giữ lại** |
-| Top 2 doanh thu lớn nhất | `D06-026571` | `source_A.csv:13286` | 2025-06-02 | TRUNG / DRESS / WEB | 150 | 973,600 | 3.0% | 141,658,800 | 74,900,400 | Khóa/FK:PASS, Kênh/TT:PASS, SL:PASS, Giá/Vốn:PASS, GG:PASS, Tuổi:PASS, CT:PASS | **giữ lại** |
-| Ví dụ quantity lớn (khác Top 2 doanh thu) | `D06-041159` | `source_A.csv:20580` | 2025-10-16 | BAC / TOP / WEB | 210 | 380,000 | 5.0% | 75,810,000 | 37,506,000 | Khóa/FK:PASS, Kênh/TT:PASS, SL:PASS, Giá/Vốn:PASS, GG:PASS, Tuổi:PASS, CT:PASS | **giữ lại** |
+| Vai trò | `record_id` | Nguồn (`file:row`) | Trạng thái | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | So với `P99` | Kiểm tra từng quy tắc hợp lệ | Kết luận & Lý do |
+|---|---|---|---|---:|---:|---:|---:|---:|---|---|
+| Top 1 doanh thu lớn nhất | `D06-004689` | `source_A.csv:2345` | `COMPLETED` | 210 | 758,100 | 3.0% | 154,424,970 | **33.31x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng mọi quy tắc nghiệp vụ, không loại ngoại lai chỉ vì lớn |
+| Top 2 doanh thu lớn nhất | `D06-026571` | `source_A.csv:13286` | `COMPLETED` | 150 | 973,600 | 3.0% | 141,658,800 | **30.56x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng mọi quy tắc nghiệp vụ, không loại ngoại lai chỉ vì lớn |
+| Top 3 doanh thu lớn nhất | `D06-021882` | `source_B.csv:10941` | `COMPLETED` | 150 | 858,800 | 8.0% | 118,514,400 | **25.56x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng mọi quy tắc nghiệp vụ, không loại ngoại lai chỉ vì lớn |
+| Ví dụ quantity lớn (khác Top 3 doanh thu) | `D06-041159` | `source_A.csv:20580` | `COMPLETED` | 210 | 380,000 | 5.0% | 75,810,000 | **16.35x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng mọi quy tắc nghiệp vụ, không loại ngoại lai chỉ vì lớn |
 
-## 5. Kiểm chứng 2 giả thuyết nghiệp vụ (`eda_hypotheses.json`)
+## 5. Kiểm chứng 2 giả thuyết nghiệp vụ (`eda_hypotheses.json` — kết luận tính tự động bằng mã)
 
 ### Giả thuyết H1: Nhóm collection_age_days > 90 có discount_rate bình quân gia quyền theo doanh thu gốc cao hơn và biên lợi nhuận gộp thấp hơn nhóm <= 90.
 
@@ -58,9 +60,10 @@ Toàn bộ 459 ngoại lai gắn cờ ở bước `data_prep` đều nằm trong
 | `<= 90 ngày` | 9,086 | 19,174,532,200 | 17,700,626,236 | 8,436,768,572 | 7.69% | 47.66% |
 | **Chênh lệch (`>90` − `<=90`)** | +21,608 | +45,268,677,200 | +41,714,300,031 | +19,806,251,535 | **+0.12 điểm %** | **-0.13 điểm %** |
 
-- **Kiểm định phi tham số Mann-Whitney U**: `discount_rate` (>90 lớn hơn <=90) có `p = 0.3383`; `gross_margin_txn` (>90 nhỏ hơn <=90) có `p = 0.3104`.
-- **Kết luận H1**: **Không ủng hộ H1 về mặt thống kê (chênh lệch điểm đúng chiều nhưng rất nhỏ và không có ý nghĩa thống kê ở mức α = 0.05)** — Chênh lệch điểm giữa nhóm > 90 ngày và nhóm ≤ 90 ngày chỉ là **+0.12 điểm %** về tỷ lệ giảm giá gia quyền và **-0.13 điểm %** về biên lợi nhuận gộp tổng, không đạt ngưỡng ý nghĩa thống kê (`p = 0.3383` và `0.3104 > 0.05`), nhất quán với kết quả tương quan Spearman gần bằng 0 (`ρ = 0.0037`).
-- **Giới hạn H1**: So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử, chưa kiểm soát đồng thời các yếu tố gây nhiễu như cơ cấu nhóm hàng (category), kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; kết quả kiểm định phi tham số cũng cho thấy biến thiên nội nhóm lớn hơn rất nhiều so với chênh lệch hai nhóm.
+- **Số liệu kiểm chứng tổng hợp**: `n = 39,780`, `Spearman ρ = 0.0037` (`p = 0.4597`), giảm giá gia quyền `>90` vs `<=90` = `7.80%` vs `7.69%` (chênh **+0.12 điểm %**, `< 1 điểm %`), biên gộp `47.54%` vs `47.66%` (chênh **-0.13 điểm %**); kiểm định Mann-Whitney U: `p_discount = 0.3383`, `p_margin = 0.3104`.
+- **Quy tắc ra quyết định bằng mã**: Nếu |Spearman rho| < 0.1 và p > 0.05 và |chênh lệch giảm giá bình quân gia quyền| < 1 điểm % -> KHÔNG ĐƯỢC ỦNG HỘ; nếu chênh lệch >= 1 điểm %, biên giảm và có ý nghĩa thống kê (p < 0.05) -> ĐƯỢC ỦNG HỘ.
+- **Kết luận H1**: **KHÔNG ĐƯỢC ỦNG HỘ**.
+- **Giới hạn H1**: So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử năm 2025 (dữ liệu giả lập), chưa kiểm soát đồng thời các yếu tố gây nhiễu như cơ cấu nhóm hàng (category), kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; tương quan không phải nhân quả.
 
 ### Giả thuyết H2: Giữa Q3 và Q4/2025, sự thay đổi lợi nhuận gộp đến từ cả mức giảm giá và cơ cấu nhóm hàng, không chỉ do khối lượng.
 
@@ -84,5 +87,6 @@ Toàn bộ 459 ngoại lai gắn cờ ở bước `data_prep` đều nằm trong
 | `DRESS` | 24.88% -> 21.96% (-2.92 điểm %) | 6.75% -> 10.29% (+3.54 điểm %) | 48.46% -> 45.04% (-3.42 điểm %) | 2,405,100,692 | 1,937,867,656 | -467,233,036 |
 | `TOP` | 25.98% -> 31.71% (+5.73 điểm %) | 6.97% -> 10.48% (+3.51 điểm %) | 48.40% -> 44.80% (-3.61 điểm %) | 2,427,705,532 | 2,659,571,508 | +231,865,976 |
 
-- **Kết luận H2**: **Ủng hộ H2** — Tổng chênh lệch lợi nhuận gộp giữa Q3 và Q4 là **-910,733,495 VNĐ**, trong đó ngoài khối lượng (+226,897,790 VNĐ), mức giảm giá tăng thêm đã kéo giảm lợi nhuận gộp **-764,433,716 VNĐ** (tương đương `83.9%` quy mô `|ΔGP|`) và dịch chuyển cơ cấu nhóm hàng đóng góp **-16,165,172 VNĐ** (tương đương `1.8%` quy mô `|ΔGP|`).
-- **Giới hạn H2**: Phân rã cộng tính theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá) phụ thuộc vào kỳ gốc Q3 được chọn; kết quả ở đây tách theo chiều category, chưa đồng thời tách tương tác chéo với kênh bán (channel) và vùng miền (region) — sẽ phân tích sâu ở skill KPI/phân rã.
+- **Quy tắc ra quyết định bằng mã**: Nếu tỷ trọng |hiệu ứng giảm giá| / |ΔGP| >= 5% và |hiệu ứng cơ cấu nhóm hàng| / |ΔGP| >= 1% -> ĐƯỢC ỦNG HỘ; ngược lại -> KHÔNG ĐƯỢC ỦNG HỘ.
+- **Kết luận H2**: **ĐƯỢC ỦNG HỘ** — Trong phép phân rã kế toán cho tổng biến động lợi nhuận gộp **-910,733,495 VNĐ**, phần lớn biến động được giải thích bởi hiệu ứng giảm giá (**-764,433,716 VNĐ**, tương đương `83.9%` quy mô `|ΔGP|`) cùng hiệu ứng cơ cấu nhóm hàng (**-16,165,172 VNĐ**, `1.8%` quy mô `|ΔGP|`) và giá/vốn (**-357,032,397 VNĐ**), trong khi hiệu ứng khối lượng ở chiều ngược lại (`+226,897,790 VNĐ`).
+- **Giới hạn H2**: Phân rã cộng tính là phép kế toán theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá), không chứng minh quan hệ nhân quả; chỉ có dữ liệu năm 2025 (dữ liệu giả lập), chưa ước lượng độ co giãn cầu theo giá và chưa tách đồng thời tương tác với kênh bán (channel).

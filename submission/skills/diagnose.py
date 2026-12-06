@@ -461,6 +461,16 @@ def _verify_q3_q4_hypotheses(
         m_le = _summarize_completed(le)
         diff_d = (m_gt["weighted_discount_rate"] or 0.0) - (m_le["weighted_discount_rate"] or 0.0)
         diff_gm = (m_gt["gross_margin"] or 0.0) - (m_le["gross_margin"] or 0.0)
+
+        valid_sp = sub[sub["collection_age_days_num"].notna() & sub["discount_rate_num"].notna()]
+        sp_res = stats.spearmanr(
+            valid_sp["collection_age_days_num"].to_numpy(dtype=np.float64),
+            valid_sp["discount_rate_num"].to_numpy(dtype=np.float64),
+        )
+        sp_rho = float(sp_res.statistic)
+        sp_p = float(sp_res.pvalue)
+        n_sp = int(len(valid_sp))
+
         p_d = float(
             stats.mannwhitneyu(
                 gt["discount_rate_num"], le["discount_rate_num"], alternative="greater"
@@ -474,8 +484,11 @@ def _verify_q3_q4_hypotheses(
             ).pvalue
         )
         dir_ok = (diff_d > 0) and (diff_gm < 0)
-        stat_ok = (p_d < 0.05) and (p_gm < 0.05)
+        stat_ok = (sp_p < 0.05) and (p_d < 0.05) and (p_gm < 0.05)
         h1_periods[label] = {
+            "n_valid_pairs": n_sp,
+            "spearman_rho": round(sp_rho, 6),
+            "spearman_p_value": sp_p,
             "n_gt90": m_gt["completed_transactions"],
             "n_le90": m_le["completed_transactions"],
             "weighted_discount_gt90": m_gt["weighted_discount_rate"],
@@ -491,13 +504,20 @@ def _verify_q3_q4_hypotheses(
         }
 
     q34_h1 = h1_periods["2025-Q3_Q4"]
-    if q34_h1["direction_match"] and q34_h1["statistically_significant_alpha_0_05"]:
-        h1_conclusion = "Ủng hộ H1 (có ý nghĩa thống kê ở mức α = 0.05 trong Q3–Q4/2025)"
+    if (
+        abs(q34_h1["spearman_rho"]) < 0.1
+        and q34_h1["spearman_p_value"] > 0.05
+        and abs(q34_h1["diff_weighted_discount"]) < 0.01
+    ):
+        h1_conclusion = "KHÔNG ĐƯỢC ỦNG HỘ"
+    elif (
+        q34_h1["diff_weighted_discount"] >= 0.01
+        and q34_h1["diff_gross_margin"] < 0
+        and q34_h1["statistically_significant_alpha_0_05"]
+    ):
+        h1_conclusion = "ĐƯỢC ỦNG HỘ"
     else:
-        h1_conclusion = (
-            "Không ủng hộ H1 ở cấp Q3–Q4/2025 (chênh lệch giảm giá và biên gộp giữa nhóm "
-            "> 90 ngày và <= 90 ngày rất nhỏ và không có ý nghĩa thống kê ở mức α = 0.05)"
-        )
+        h1_conclusion = "KHÔNG ĐƯỢC ỦNG HỘ"
 
     # H2 at Q3 vs Q4 level using BOTH category and channel mechanism decompositions
     total_delta_gp = m4_ov["total_gross_profit"] - m3_ov["total_gross_profit"]
@@ -512,8 +532,12 @@ def _verify_q3_q4_hypotheses(
     ch_pc = float(ch_df["price_cost_mix_effect_vnd"].sum())
 
     denom_abs = abs(total_delta_gp) if total_delta_gp != 0 else 1.0
-    h2_supported = (abs(cat_disc) / denom_abs >= 0.05) and (
-        (abs(cat_share_mix) / denom_abs >= 0.01) or (abs(ch_share_mix) / denom_abs >= 0.01)
+    cat_disc_ratio = abs(cat_disc) / denom_abs
+    cat_mix_ratio = abs(cat_share_mix) / denom_abs
+    ch_disc_ratio = abs(ch_disc) / denom_abs
+    ch_mix_ratio = abs(ch_share_mix) / denom_abs
+    h2_supported = (cat_disc_ratio >= 0.05) and (
+        (cat_mix_ratio >= 0.01) or (ch_mix_ratio >= 0.01)
     )
 
     result = {
@@ -522,17 +546,25 @@ def _verify_q3_q4_hypotheses(
                 "Trong Q3 và Q4/2025, nhóm collection_age_days > 90 có tỷ lệ giảm giá gia quyền "
                 "cao hơn và biên lợi nhuận gộp thấp hơn nhóm <= 90 ngày."
             ),
+            "decision_rule": (
+                "Nếu |Spearman rho| < 0.1 và p > 0.05 và |chênh lệch giảm giá gia quyền| < 1 điểm % -> "
+                "KHÔNG ĐƯỢC ỦNG HỘ; nếu chênh lệch >= 1 điểm %, biên giảm và có ý nghĩa thống kê (p < 0.05) -> ĐƯỢC ỦNG HỘ."
+            ),
             "periods": h1_periods,
             "conclusion": h1_conclusion,
             "limitations": (
-                "Phân tích quan sát trên dữ liệu bán hàng lịch sử, chưa kiểm soát biến nhiễu "
-                "theo từng SKU cụ thể và chưa có bằng chứng thí nghiệm nhân quả."
+                "Phân tích quan sát trên dữ liệu giả lập năm 2025, chưa kiểm soát biến nhiễu "
+                "theo từng SKU và tương quan không chứng minh quan hệ nhân quả."
             ),
         },
         "H2_Q3_Q4": {
             "statement": (
-                "Giữa Q3 và Q4/2025, thay đổi lợi nhuận gộp đến từ cả mức giảm giá và cơ cấu "
-                "nhóm hàng/kênh bán, không chỉ do khối lượng."
+                "Giữa Q3 và Q4/2025, biến động lợi nhuận gộp gắn với cả mức giảm giá và cơ cấu "
+                "nhóm hàng/kênh bán, không chỉ riêng khối lượng."
+            ),
+            "decision_rule": (
+                "Nếu |hiệu ứng giảm giá| / |ΔGP| >= 5% và (|hiệu ứng cơ cấu nhóm hàng| hoặc |hiệu ứng cơ cấu kênh|) / |ΔGP| >= 1% -> "
+                "ĐƯỢC ỦNG HỘ; ngược lại -> KHÔNG ĐƯỢC ỦNG HỘ."
             ),
             "total_delta_gp_vnd": total_delta_gp,
             "category_mechanism_totals": {
@@ -540,6 +572,8 @@ def _verify_q3_q4_hypotheses(
                 "category_share_mix_effect_vnd": round(cat_share_mix, 2),
                 "discount_effect_vnd": round(cat_disc, 2),
                 "price_cost_mix_effect_vnd": round(cat_pc, 2),
+                "discount_abs_share_of_delta_gp": round(cat_disc_ratio, 6),
+                "mix_abs_share_of_delta_gp": round(cat_mix_ratio, 6),
                 "reconciled_total_vnd": round(cat_scale_vol + cat_share_mix + cat_disc + cat_pc, 2),
             },
             "channel_mechanism_totals": {
@@ -547,13 +581,15 @@ def _verify_q3_q4_hypotheses(
                 "channel_share_mix_effect_vnd": round(ch_share_mix, 2),
                 "discount_effect_vnd": round(ch_disc, 2),
                 "price_cost_mix_effect_vnd": round(ch_pc, 2),
+                "discount_abs_share_of_delta_gp": round(ch_disc_ratio, 6),
+                "mix_abs_share_of_delta_gp": round(ch_mix_ratio, 6),
                 "reconciled_total_vnd": round(ch_scale_vol + ch_share_mix + ch_disc + ch_pc, 2),
             },
-            "conclusion": "Ủng hộ H2" if h2_supported else "Không ủng hộ H2",
+            "conclusion": "ĐƯỢC ỦNG HỘ" if h2_supported else "KHÔNG ĐƯỢC ỦNG HỘ",
             "limitations": (
                 "Phân rã theo chiều category và theo chiều channel là hai lát cắt độc lập của cùng "
-                "một tổng ΔGP (tuyệt đối không cộng gộp hai chiều); phân rã cộng tính mô tả đóng góp "
-                "kế toán/quan sát chứ không chứng minh quan hệ nhân quả giữa chiết khấu và cầu tiêu thụ."
+                "một tổng ΔGP (tuyệt đối không cộng gộp hai chiều); phân rã cộng tính là phép kế toán "
+                "mô tả đóng góp số học chứ không chứng minh quan hệ nhân quả giữa chiết khấu và sức cầu."
             ),
         },
     }
@@ -822,6 +858,22 @@ def _render_insights(out_dir: Path) -> str:
 
     h1_info = hyps["H1_Q3_Q4"]
     h2_info = hyps["H2_Q3_Q4"]
+    h1_q34 = h1_info["periods"]["2025-Q3_Q4"]
+    h1_q3 = h1_info["periods"]["2025-Q3"]
+    h1_q4 = h1_info["periods"]["2025-Q4"]
+
+    # Code-computed accounting share ratios (in million VND and %)
+    d_gp_m = float(d_gp) / 1e6
+    cat_disc_m = cat_tot_disc / 1e6
+    cat_disc_share_pct = (abs(cat_tot_disc) / abs(float(d_gp)) * 100.0) if d_gp else 0.0
+    cat_vol_offset_pct = (abs(cat_tot_scale) / abs(cat_tot_disc) * 100.0) if cat_tot_disc else 0.0
+    ch_worst_disc_m = float(ch_worst["discount_effect_vnd"]) / 1e6
+    ch_worst_dgp_m = float(ch_worst["delta_gp"]) / 1e6
+    ch_worst_disc_share_pct = (
+        abs(float(ch_worst["discount_effect_vnd"])) / abs(float(ch_worst["delta_gp"])) * 100.0
+        if float(ch_worst["delta_gp"])
+        else 0.0
+    )
 
     lines: list[str] = [
         "# Chẩn đoán Thay đổi Lợi nhuận gộp Q3 vs Q4/2025 & Khuyến nghị Hành động — Sắc Việt (Đề 06)",
@@ -830,23 +882,23 @@ def _render_insights(out_dir: Path) -> str:
         "",
         "## 1. Trả lời trực tiếp câu hỏi nghiệp vụ (So sánh Q3 vs Q4/2025 — cùng phạm vi 30 cửa hàng)",
         "",
-        f"Trên cùng phạm vi **{store_cnt} cửa hàng** giữa Quý III (`07–09/2025`) và Quý IV (`10–12/2025`), tổng lợi nhuận gộp của Sắc Việt thay đổi **{_fmt_signed_vnd(d_gp)} VNĐ** ({_fmt_signed_pct(d_gp_pct)}, từ **{_fmt_vnd(gp_q3)}** xuống **{_fmt_vnd(gp_q4)} VNĐ**), trong khi doanh thu chỉ giảm **{_fmt_signed_vnd(d_rev)} VNĐ** ({_fmt_signed_pct(d_rev_pct)}, từ {_fmt_vnd(rev_q3)} xuống {_fmt_vnd(rev_q4)} VNĐ) dù tổng sản lượng bán hoàn tất tăng **{_fmt_signed_vnd(d_qty)} sản phẩm** ({_fmt_signed_pct(d_qty_pct)}, từ {_fmt_vnd(qty_q3)} lên {_fmt_vnd(qty_q4)} sản phẩm; số đơn `COMPLETED` thay đổi {_fmt_signed_vnd(d_comp)} đơn, {_fmt_signed_pct(d_comp_pct)}).",
+        f"Trên cùng phạm vi **{store_cnt} cửa hàng** giữa Quý III (`07–09/2025`) và Quý IV (`10–12/2025`), tổng lợi nhuận gộp của Sắc Việt thay đổi **{_fmt_signed_vnd(d_gp)} VNĐ** ({_fmt_signed_pct(d_gp_pct)}, từ **{_fmt_vnd(gp_q3)}** xuống **{_fmt_vnd(gp_q4)} VNĐ**), trong khi doanh thu thay đổi **{_fmt_signed_vnd(d_rev)} VNĐ** ({_fmt_signed_pct(d_rev_pct)}, từ {_fmt_vnd(rev_q3)} xuống {_fmt_vnd(rev_q4)} VNĐ) dù tổng sản lượng bán hoàn tất tăng **{_fmt_signed_vnd(d_qty)} sản phẩm** ({_fmt_signed_pct(d_qty_pct)}, từ {_fmt_vnd(qty_q3)} lên {_fmt_vnd(qty_q4)} sản phẩm; số đơn `COMPLETED` thay đổi {_fmt_signed_vnd(d_comp)} đơn, {_fmt_signed_pct(d_comp_pct)}).",
         "",
-        f"Động lực chính của cú sụt giảm lợi nhuận gộp là **mức giảm giá bình quân gia quyền tăng mạnh {_fmt_signed_pp(d_disc)}** (từ **{_fmt_pct(disc_q3)}** lên **{_fmt_pct(disc_q4)}**), kéo biên lợi nhuận gộp giảm **{_fmt_signed_pp(d_gm)}** (từ **{_fmt_pct(gm_q3)}** xuống **{_fmt_pct(gm_q4)}**). Tỷ lệ giao dịch đề nghị đổi hàng biến động nhẹ **{_fmt_signed_pp(d_ex)}** (từ {_fmt_pct(ex_q3)} xuống {_fmt_pct(ex_q4)}).",
+        f"Trong phép phân rã kế toán theo nhóm hàng, **phần lớn biến động lợi nhuận gộp được giải thích bởi hiệu ứng giảm giá ({cat_disc_m:+,.2f} triệu VNĐ trên tổng {d_gp_m:+,.2f} triệu VNĐ, tương đương {cat_disc_share_pct:.1f}% quy mô |ΔGP|)**, đi cùng với mức giảm giá bình quân gia quyền tăng **{_fmt_signed_pp(d_disc)}** (từ **{_fmt_pct(disc_q3)}** lên **{_fmt_pct(disc_q4)}**) và biên lợi nhuận gộp giảm **{_fmt_signed_pp(d_gm)}** (từ **{_fmt_pct(gm_q3)}** xuống **{_fmt_pct(gm_q4)}**). Tỷ lệ giao dịch đề nghị đổi hàng biến động nhẹ **{_fmt_signed_pp(d_ex)}** (từ {_fmt_pct(ex_q3)} xuống {_fmt_pct(ex_q4)}).",
         "",
-        "> **Lưu ý nguyên tắc phân rã**: Mỗi chiều (`category`, `channel`, `region`, `segment`) là một phân hoạch rời nhau độc lập có tổng đóng góp đúng bằng **100,00%** của `ΔGP` (`-910,733,495 VNĐ`). Tuyệt đối **không cộng đóng góp giữa hai chiều khác nhau**.",
+        f"> **Lưu ý nguyên tắc phân rã**: Mỗi chiều (`category`, `channel`, `region`, `segment`) là một phân hoạch rời nhau độc lập có tổng đóng góp đúng bằng **100,00%** của `ΔGP` (`{_fmt_signed_vnd(d_gp)} VNĐ`). Tuyệt đối **không cộng đóng góp giữa hai chiều khác nhau**.",
         "",
         "## 2. Phân rã đóng góp và cơ chế theo Nhóm hàng (`category`) và Kênh bán (`channel`)",
         "",
-        "### Công thức phân rã cơ chế từng nhóm `k` (khớp tuyệt đối tới từng VNĐ)",
+        "### Công thức phân rã cơ chế từng nhóm `k` (phép phân rã kế toán khớp tuyệt đối tới từng VNĐ)",
         "- `ΔGP_k = Volume_k + Discount_k + PriceCostMix_k`, trong đó:",
-        "  - `Volume_k = (Q4_k - Q3_k) × m3_k = ScaleVolume_k + ShareMix_k` (tách tăng trưởng sản lượng chung và dịch chuyển tỷ trọng giữa các nhóm).",
-        "  - `Discount_k = -Q4_k × p4_k × (d4_k - d3_k)` (tác động trực tiếp của thay đổi tỷ lệ giảm giá gia quyền lên doanh thu gốc Q4).",
-        "  - `PriceCostMix_k = Q4_k × [(p4_k - p3_k)(1 - d3_k) - (c4_k - c3_k)] + Rounding_k` (tác động cơ cấu giá niêm yết/SKU, giá vốn đơn vị và làm tròn).",
+        "  - `Volume_k = (Q4_k - Q3_k) × m3_k = ScaleVolume_k + ShareMix_k` (tách thành phần quy mô sản lượng chung và dịch chuyển tỷ trọng giữa các nhóm).",
+        "  - `Discount_k = -Q4_k × p4_k × (d4_k - d3_k)` (thành phần thay đổi tỷ lệ giảm giá gia quyền tính trên doanh thu gốc Q4).",
+        "  - `PriceCostMix_k = Q4_k × [(p4_k - p3_k)(1 - d3_k) - (c4_k - c3_k)] + Rounding_k` (thành phần cơ cấu giá niêm yết/SKU, giá vốn đơn vị và làm tròn).",
         "",
         "### Chiều 1: Theo Nhóm hàng (`diag_decomp_category.csv` — xem `outputs/charts/waterfall_category.png`)",
         "",
-        "| Nhóm hàng | `GP Q3` (VNĐ) | `GP Q4` (VNĐ) | `ΔGP` (VNĐ) | Tỷ trọng đóng góp `ΔGP` | `Δ` Giảm giá | Hiệu ứng Khối lượng (VNĐ) | Hiệu ứng Giảm giá (VNĐ) | Hiệu ứng Giá/Vốn/Mix SKU (VNĐ) |",
+        "| Nhóm hàng | `GP Q3` (VNĐ) | `GP Q4` (VNĐ) | `ΔGP` (VNĐ) | `% đóng góp Δ` | `Δ` Giảm giá | Hiệu ứng Khối lượng (VNĐ) | Hiệu ứng Giảm giá (VNĐ) | Hiệu ứng Giá/Vốn/Mix SKU (VNĐ) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
 
@@ -867,9 +919,11 @@ def _render_insights(out_dir: Path) -> str:
     lines.extend(
         [
             "",
+            "> **Chú thích dấu**: `% đóng góp Δ` dương nghĩa là nhóm đó góp vào mức **GIẢM** của lợi nhuận gộp; âm nghĩa là bù lại.",
+            "",
             "### Chiều 2: Theo Kênh bán (`diag_decomp_channel.csv` — xem `outputs/charts/waterfall_channel.png`)",
             "",
-            "| Kênh bán | `GP Q3` (VNĐ) | `GP Q4` (VNĐ) | `ΔGP` (VNĐ) | Tỷ trọng đóng góp `ΔGP` | `Δ` Giảm giá | Hiệu ứng Khối lượng (VNĐ) | Hiệu ứng Giảm giá (VNĐ) | Hiệu ứng Giá/Vốn/Mix SKU (VNĐ) |",
+            "| Kênh bán | `GP Q3` (VNĐ) | `GP Q4` (VNĐ) | `ΔGP` (VNĐ) | `% đóng góp Δ` | `Δ` Giảm giá | Hiệu ứng Khối lượng (VNĐ) | Hiệu ứng Giảm giá (VNĐ) | Hiệu ứng Giá/Vốn/Mix SKU (VNĐ) |",
             "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
@@ -890,6 +944,8 @@ def _render_insights(out_dir: Path) -> str:
     lines.extend(
         [
             "",
+            "> **Chú thích dấu**: `% đóng góp Δ` dương nghĩa là nhóm đó góp vào mức **GIẢM** của lợi nhuận gộp; âm nghĩa là bù lại.",
+            "",
             "### Chiều bổ sung: Vùng miền (`diag_decomp_region.csv`) & Phân khúc khách hàng (`diag_decomp_segment.csv`)",
             "",
             "- **Theo vùng (`region`, tổng khớp 100% `ΔGP`)**: "
@@ -905,44 +961,51 @@ def _render_insights(out_dir: Path) -> str:
             )
             + ".",
             "",
-            "## 3. Kiểm chứng H1, H2 ở cấp Q3 vs Q4 & So sánh Tuổi bộ sưu tập (`<= 90` vs `> 90` ngày)",
+            "## 3. Kiểm chứng H1, H2 ở cấp Q3 vs Q4 (kết luận do mã quyết định) & So sánh Tuổi bộ sưu tập (`<= 90` vs `> 90` ngày)",
             "",
-            f"- **Giả thuyết H1 (Q3–Q4/2025, `diag_hypotheses_q3_q4.json`)**: **{h1_info['conclusion']}**.",
-            f"  - Trong Q3: `discount` gia quyền >90 vs ≤90 ngày là {_fmt_pct(h1_info['periods']['2025-Q3']['weighted_discount_gt90'])} vs {_fmt_pct(h1_info['periods']['2025-Q3']['weighted_discount_le90'])} (chênh {_fmt_signed_pp(h1_info['periods']['2025-Q3']['diff_weighted_discount'])}, `p = {h1_info['periods']['2025-Q3']['p_value_discount_greater']:.4f}`); biên gộp {_fmt_pct(h1_info['periods']['2025-Q3']['gross_margin_gt90'])} vs {_fmt_pct(h1_info['periods']['2025-Q3']['gross_margin_le90'])} (`p = {h1_info['periods']['2025-Q3']['p_value_margin_less']:.4f}`).",
-            f"  - Trong Q4: `discount` gia quyền >90 vs ≤90 ngày là {_fmt_pct(h1_info['periods']['2025-Q4']['weighted_discount_gt90'])} vs {_fmt_pct(h1_info['periods']['2025-Q4']['weighted_discount_le90'])} (chênh {_fmt_signed_pp(h1_info['periods']['2025-Q4']['diff_weighted_discount'])}, `p = {h1_info['periods']['2025-Q4']['p_value_discount_greater']:.4f}`); biên gộp {_fmt_pct(h1_info['periods']['2025-Q4']['gross_margin_gt90'])} vs {_fmt_pct(h1_info['periods']['2025-Q4']['gross_margin_le90'])} (`p = {h1_info['periods']['2025-Q4']['p_value_margin_less']:.4f}`).",
-            f"  - So sánh đa chiều cả năm (`diag_collection_age.csv`, xem `outputs/charts/collection_age_compare.png`): nhóm `> 90` ngày chiếm quy mô lớn hơn nhiều về số đơn (`{int(age_25_gt['completed_transactions']):,}` vs `{int(age_25_le['completed_transactions']):,}`) và tổng lợi nhuận gộp (`{_fmt_vnd(age_25_gt['total_gross_profit'])}` vs `{_fmt_vnd(age_25_le['total_gross_profit'])}` VNĐ), nhưng **hiệu suất trên từng giao dịch gần như tương đương**: lợi nhuận gộp/đơn là `{_fmt_vnd(age_25_gt['gp_per_completed_txn'])}` vs `{_fmt_vnd(age_25_le['gp_per_completed_txn'])}` VNĐ, biên gộp `{_fmt_pct(age_25_gt['gross_margin'])}` vs `{_fmt_pct(age_25_le['gross_margin'])}`, giảm giá gia quyền `{_fmt_pct(age_25_gt['weighted_discount_rate'])}` vs `{_fmt_pct(age_25_le['weighted_discount_rate'])}`, tỷ lệ đổi hàng `{_fmt_pct(age_25_gt['exchange_request_rate'])}` vs `{_fmt_pct(age_25_le['exchange_request_rate'])}`. Trong Q4, cả hai nhóm tuổi cùng bị tăng chiết khấu mạnh lên mức `{_fmt_pct(age_q4_le['weighted_discount_rate'])}` (≤90 ngày) và `{_fmt_pct(age_q4_gt['weighted_discount_rate'])}` (>90 ngày).",
-            f"  - *Giới hạn H1*: {h1_info['limitations']}",
-            f"- **Giả thuyết H2 (Q3–Q4/2025)**: **{h2_info['conclusion']}** — Dù tổng sản lượng Q4 tăng {_fmt_signed_vnd(d_qty)} sản phẩm (hiệu ứng quy mô `ScaleVolume` dương {_fmt_signed_vnd(cat_tot_scale)} VNĐ), hiệu ứng tăng chiết khấu (`{_fmt_signed_vnd(cat_tot_disc)}` VNĐ theo chiều `category`; `{_fmt_signed_vnd(ch_tot_disc)}` VNĐ theo chiều `channel`), dịch chuyển cơ cấu nhóm hàng/kênh (`{_fmt_signed_vnd(cat_tot_mix)}` VNĐ ở `category`; `{_fmt_signed_vnd(ch_tot_mix)}` VNĐ ở `channel`) và cơ cấu giá/vốn (`{_fmt_signed_vnd(cat_tot_pc)}` VNĐ) đã lấn át hoàn toàn tăng trưởng khối lượng. *Giới hạn H2*: {h2_info['limitations']}",
+            f"- **Giả thuyết H1 (Q3–Q4/2025, `diag_hypotheses_q3_q4.json`) — Kết luận: `{h1_info['conclusion']}`**.",
+            f"  - *Quy tắc kiểm định bằng mã*: {h1_info['decision_rule']}",
+            f"  - *Số liệu kiểm chứng Q3+Q4 gộp (`n = {h1_q34['n_valid_pairs']:,}`)*: `Spearman ρ = {h1_q34['spearman_rho']:.4f}` (`p = {h1_q34['spearman_p_value']:.4f}`), giảm giá gia quyền `>90` vs `<=90` = `{_fmt_pct(h1_q34['weighted_discount_gt90'])}` vs `{_fmt_pct(h1_q34['weighted_discount_le90'])}` (chênh **{_fmt_signed_pp(h1_q34['diff_weighted_discount'])}**, `< 1 điểm %`), biên gộp `{_fmt_pct(h1_q34['gross_margin_gt90'])}` vs `{_fmt_pct(h1_q34['gross_margin_le90'])}` (chênh **{_fmt_signed_pp(h1_q34['diff_gross_margin'])}**).",
+            f"  - *Chi tiết từng quý*: Q3 (`n = {h1_q3['n_valid_pairs']:,}`, `ρ = {h1_q3['spearman_rho']:.4f}`, `p = {h1_q3['spearman_p_value']:.4f}`): giảm giá >90 vs ≤90 là `{_fmt_pct(h1_q3['weighted_discount_gt90'])}` vs `{_fmt_pct(h1_q3['weighted_discount_le90'])}` ({_fmt_signed_pp(h1_q3['diff_weighted_discount'])}), biên gộp `{_fmt_pct(h1_q3['gross_margin_gt90'])}` vs `{_fmt_pct(h1_q3['gross_margin_le90'])}`; Q4 (`n = {h1_q4['n_valid_pairs']:,}`, `ρ = {h1_q4['spearman_rho']:.4f}`, `p = {h1_q4['spearman_p_value']:.4f}`): giảm giá >90 vs ≤90 là `{_fmt_pct(h1_q4['weighted_discount_gt90'])}` vs `{_fmt_pct(h1_q4['weighted_discount_le90'])}` ({_fmt_signed_pp(h1_q4['diff_weighted_discount'])}), biên gộp `{_fmt_pct(h1_q4['gross_margin_gt90'])}` vs `{_fmt_pct(h1_q4['gross_margin_le90'])}`.",
+            f"  - *So sánh đa chiều cả năm (`diag_collection_age.csv`, xem `outputs/charts/collection_age_compare.png`)*: nhóm `> 90` ngày có quy mô lớn hơn về số đơn (`{int(age_25_gt['completed_transactions']):,}` vs `{int(age_25_le['completed_transactions']):,}`) và tổng lợi nhuận gộp (`{_fmt_vnd(age_25_gt['total_gross_profit'])}` vs `{_fmt_vnd(age_25_le['total_gross_profit'])}` VNĐ), nhưng **hiệu suất trên từng giao dịch gần như tương đương**: lợi nhuận gộp/đơn là `{_fmt_vnd(age_25_gt['gp_per_completed_txn'])}` vs `{_fmt_vnd(age_25_le['gp_per_completed_txn'])}` VNĐ, biên gộp `{_fmt_pct(age_25_gt['gross_margin'])}` vs `{_fmt_pct(age_25_le['gross_margin'])}`, giảm giá gia quyền `{_fmt_pct(age_25_gt['weighted_discount_rate'])}` vs `{_fmt_pct(age_25_le['weighted_discount_rate'])}`, tỷ lệ đổi hàng `{_fmt_pct(age_25_gt['exchange_request_rate'])}` vs `{_fmt_pct(age_25_le['exchange_request_rate'])}`. Trong Q4, cả hai nhóm tuổi cùng ghi nhận mức giảm giá cao (`{_fmt_pct(age_q4_le['weighted_discount_rate'])}` ở ≤90 ngày và `{_fmt_pct(age_q4_gt['weighted_discount_rate'])}` ở >90 ngày).",
+            f"- **Giả thuyết H2 (Q3–Q4/2025) — Kết luận: `{h2_info['conclusion']}`**: {h2_info['decision_rule']} Trong phép phân rã kế toán cho tổng `ΔGP = {_fmt_signed_vnd(d_gp)} VNĐ`, hiệu ứng giảm giá là `{_fmt_signed_vnd(cat_tot_disc)} VNĐ` ({cat_disc_share_pct:.1f}% `|ΔGP|` theo chiều `category`; `{_fmt_signed_vnd(ch_tot_disc)} VNĐ` theo chiều `channel`), hiệu ứng dịch chuyển cơ cấu nhóm hàng là `{_fmt_signed_vnd(cat_tot_mix)} VNĐ` (và cơ cấu kênh `{_fmt_signed_vnd(ch_tot_mix)} VNĐ`), hiệu ứng giá/vốn là `{_fmt_signed_vnd(cat_tot_pc)} VNĐ`, đối nghịch với hiệu ứng quy mô khối lượng dương `{_fmt_signed_vnd(cat_tot_scale)} VNĐ`.",
             "",
             "## 4. Ba phát hiện cốt lõi (3 Insights từ số liệu thật)",
             "",
-            f"### Insight 1: Tăng giảm giá diện rộng là nguyên nhân chi phối cú giảm {_fmt_vnd(abs(d_gp))} VNĐ lợi nhuận gộp Q4 — lấn át tăng trưởng sản lượng",
-            f"- Giữa Q3 và Q4/2025, tỷ lệ giảm giá gia quyền toàn chuỗi nhảy từ **{_fmt_pct(disc_q3)}** lên **{_fmt_pct(disc_q4)}** (**{_fmt_signed_pp(d_disc)}**), làm biên lợi nhuận gộp sụt **{_fmt_signed_pp(d_gm)}** (từ {_fmt_pct(gm_q3)} xuống {_fmt_pct(gm_q4)}).",
-            f"- Phân rã cơ chế theo `category` cho thấy riêng **hiệu ứng giảm giá** làm bốc hơi **{_fmt_signed_vnd(cat_tot_disc)} VNĐ** lợi nhuận gộp (tương đương **{abs(cat_tot_disc)/abs(d_gp)*100:.1f}%** tổng mức giảm `|ΔGP|`), trong khi tăng trưởng sản lượng chung (`ScaleVolume = {_fmt_signed_vnd(cat_tot_scale)} VNĐ`) chỉ bù đắp được khoảng **{abs(cat_tot_scale)/abs(cat_tot_disc)*100:.1f}%** phần lợi nhuận bị mất do chiết khấu. Ngoài ra, cơ cấu giá niêm yết & giá vốn (`PriceCostMix`) giảm thêm **{_fmt_signed_vnd(cat_tot_pc)} VNĐ**. Lưu ý đây là đóng góp kế toán/quan sát, không kết luận nhân quả rằng giảm giá là nguyên nhân duy nhất tạo ra lượng tăng sản lượng.",
+            f"### Insight 1: Phần lớn biến động lợi nhuận gộp Q3→Q4 ({d_gp_m:+,.2f} triệu VNĐ) được giải thích bởi hiệu ứng giảm giá trong phép phân rã kế toán",
+            f"- Giữa Q3 và Q4/2025, tỷ lệ giảm giá gia quyền toàn chuỗi tăng từ **{_fmt_pct(disc_q3)}** lên **{_fmt_pct(disc_q4)}** (**{_fmt_signed_pp(d_disc)}**), đi cùng mức giảm biên lợi nhuận gộp **{_fmt_signed_pp(d_gm)}** (từ {_fmt_pct(gm_q3)} xuống {_fmt_pct(gm_q4)}).",
+            f"- Trong phép phân rã kế toán theo `category`, **phần lớn biến động được giải thích bởi hiệu ứng giảm giá ({cat_disc_m:+,.2f} triệu VNĐ trên tổng {d_gp_m:+,.2f} triệu VNĐ, tương đương {cat_disc_share_pct:.1f}% quy mô |ΔGP|)**, trong khi hiệu ứng tăng trưởng sản lượng chung (`ScaleVolume = {_fmt_signed_vnd(cat_tot_scale)} VNĐ`) chỉ tương đương **{cat_vol_offset_pct:.1f}%** quy mô hiệu ứng giảm giá. Thành phần cơ cấu giá niêm yết & giá vốn (`PriceCostMix`) đóng góp thêm **{_fmt_signed_vnd(cat_tot_pc)} VNĐ** vào mức giảm.",
             "",
-            f"### Insight 2: Phân hóa mạnh theo cơ cấu Nhóm hàng — `{cat_worst['group']}`, `BOTTOM`, `ACCESSORY` sụt giảm sâu trong khi `{cat_best['group']}` là nhóm duy nhất tăng lợi nhuận gộp",
-            f"- Cả 4 nhóm hàng đều chịu mức tăng giảm giá tương đương nhau (quanh **+3,51 đến +3,62 điểm %**), nhưng kết quả lợi nhuận gộp phân hóa rõ rệt theo dịch chuyển cơ cấu sản lượng (`diag_decomp_category.csv`):",
-            f"  - **`{cat_worst['group']}`** là nhóm kéo giảm mạnh nhất với `ΔGP` = **{_fmt_signed_vnd(cat_worst['delta_gp'])} VNĐ** (đóng góp **{_fmt_signed_pct(cat_worst['contribution_to_total_delta_gp'], 1)}** tổng mức giảm), do đồng thời mất tỷ trọng sản lượng ({_fmt_pct(cat_worst['qty_share_q3'])} → {_fmt_pct(cat_worst['qty_share_q4'])}, hiệu ứng khối lượng `{_fmt_signed_vnd(cat_worst['volume_effect_vnd'])}` VNĐ) và tăng giảm giá ({_fmt_signed_pp(cat_worst['delta_weighted_discount'])}, hiệu ứng giảm giá `{_fmt_signed_vnd(cat_worst['discount_effect_vnd'])}` VNĐ).",
-            f"  - **`{cat_best['group']}`** là nhóm **duy nhất tăng lợi nhuận gộp** (**{_fmt_signed_vnd(cat_best['delta_gp'])} VNĐ**, góp {_fmt_signed_pct(cat_best['contribution_to_total_delta_gp'], 1)} vào `ΔGP`, tức bù đắp ngược chiều giảm) nhờ tỷ trọng sản lượng nhảy từ {_fmt_pct(cat_best['qty_share_q3'])} lên {_fmt_pct(cat_best['qty_share_q4'])} (`Volume = {_fmt_signed_vnd(cat_best['volume_effect_vnd'])}` VNĐ), đủ vượt qua lực kéo giảm do chiết khấu (`{_fmt_signed_vnd(cat_best['discount_effect_vnd'])}` VNĐ) dù `{cat_best['group']}` có giá bán gốc bình quân thấp hơn 3 nhóm còn lại.",
+            f"### Insight 2: Phân hóa rõ rệt theo cơ cấu Nhóm hàng — `{cat_worst['group']}`, `BOTTOM`, `ACCESSORY` giảm lợi nhuận gộp trong khi `{cat_best['group']}` là nhóm duy nhất tăng",
+            f"- Cả 4 nhóm hàng đều có mức tăng giảm giá gia quyền tương đồng (khoảng **+3,51 đến +3,62 điểm %**), nhưng đóng góp vào `ΔGP` phân hóa mạnh theo dịch chuyển cơ cấu sản lượng (`diag_decomp_category.csv`):",
+            f"  - **`{cat_worst['group']}`** đóng góp mức giảm lớn nhất với `ΔGP` = **{_fmt_signed_vnd(cat_worst['delta_gp'])} VNĐ** (**{_fmt_signed_pct(cat_worst['contribution_to_total_delta_gp'], 1)}** tổng `ΔGP`), tương ứng với sự thu hẹp tỷ trọng sản lượng ({_fmt_pct(cat_worst['qty_share_q3'])} → {_fmt_pct(cat_worst['qty_share_q4'])}, hiệu ứng khối lượng `{_fmt_signed_vnd(cat_worst['volume_effect_vnd'])}` VNĐ) và mức tăng giảm giá ({_fmt_signed_pp(cat_worst['delta_weighted_discount'])}, hiệu ứng giảm giá `{_fmt_signed_vnd(cat_worst['discount_effect_vnd'])}` VNĐ).",
+            f"  - **`{cat_best['group']}`** là nhóm **duy nhất ghi nhận lợi nhuận gộp tăng** (**{_fmt_signed_vnd(cat_best['delta_gp'])} VNĐ**, `{_fmt_signed_pct(cat_best['contribution_to_total_delta_gp'], 1)}` vào `ΔGP` — dấu âm tức bù lại một phần mức giảm tổng), gắn với tỷ trọng sản lượng tăng từ {_fmt_pct(cat_best['qty_share_q3'])} lên {_fmt_pct(cat_best['qty_share_q4'])} (`Volume = {_fmt_signed_vnd(cat_best['volume_effect_vnd'])}` VNĐ) vượt trên phần hiệu ứng giảm giá (`{_fmt_signed_vnd(cat_best['discount_effect_vnd'])}` VNĐ).",
             "",
-            f"### Insight 3: Kênh `{ch_worst['group']}` gánh phần lớn mức sụt giảm lợi nhuận gộp Q4 và chính sách chiết khấu Q4 chưa phân hóa theo tuổi bộ sưu tập",
-            f"- Ở chiều kênh bán (`diag_decomp_channel.csv`), **`{ch_worst['group']}`** giảm sâu nhất với `ΔGP` = **{_fmt_signed_vnd(ch_worst['delta_gp'])} VNĐ** (chiếm **{_fmt_signed_pct(ch_worst['contribution_to_total_delta_gp'], 1)}** tổng mức giảm), khi tỷ lệ giảm giá gia quyền tăng **{_fmt_signed_pp(ch_worst['delta_weighted_discount'])}** (từ {_fmt_pct(ch_worst['weighted_discount_q3'])} lên {_fmt_pct(ch_worst['weighted_discount_q4'])}, hiệu ứng giảm giá `{_fmt_signed_vnd(ch_worst['discount_effect_vnd'])}` VNĐ) và hiệu ứng khối lượng đạt `{_fmt_signed_vnd(ch_worst['volume_effect_vnd'])}` VNĐ. Trong khi đó **`{ch_best['group']}`** biến động ở mức **{_fmt_signed_vnd(ch_best['delta_gp'])} VNĐ** (chiếm {_fmt_signed_pct(ch_best['contribution_to_total_delta_gp'], 1)}, ΔGG {_fmt_signed_pp(ch_best['delta_weighted_discount'])}).",
-            f"- Đồng thời, dữ liệu tuổi bộ sưu tập (`diag_collection_age.csv`) cho thấy chiết khấu Q4 bị đẩy lên đồng loạt ở cả hàng mới `≤ 90 ngày` (**{_fmt_pct(age_q4_le['weighted_discount_rate'])}**, biên gộp {_fmt_pct(age_q4_le['gross_margin'])}) lẫn hàng cũ `> 90 ngày` (**{_fmt_pct(age_q4_gt['weighted_discount_rate'])}**, biên gộp {_fmt_pct(age_q4_gt['gross_margin'])}) — cho thấy chương trình giảm giá Q4 mang tính dàn trải thay vì tập trung xả tồn kho dài ngày.",
+            f"### Insight 3: Biến động tập trung ở kênh `{ch_worst['group']}` và mức giảm giá Q4 dàn trải đều giữa hai nhóm tuổi bộ sưu tập",
+            f"- Ở chiều kênh bán (`diag_decomp_channel.csv`), **`{ch_worst['group']}`** có `ΔGP` = **{_fmt_signed_vnd(ch_worst['delta_gp'])} VNĐ** (**{_fmt_signed_pct(ch_worst['contribution_to_total_delta_gp'], 1)}** tổng `ΔGP`), trong đó hiệu ứng giảm giá giải thích **{ch_worst_disc_m:+,.2f} triệu VNĐ trên tổng {ch_worst_dgp_m:+,.2f} triệu VNĐ của kênh ({ch_worst_disc_share_pct:.1f}%)** khi tỷ lệ giảm giá gia quyền tăng **{_fmt_signed_pp(ch_worst['delta_weighted_discount'])}** (từ {_fmt_pct(ch_worst['weighted_discount_q3'])} lên {_fmt_pct(ch_worst['weighted_discount_q4'])}), cùng hiệu ứng khối lượng `{_fmt_signed_vnd(ch_worst['volume_effect_vnd'])}` VNĐ. Ngược lại, **`{ch_best['group']}`** tăng **{_fmt_signed_vnd(ch_best['delta_gp'])} VNĐ** (`{_fmt_signed_pct(ch_best['contribution_to_total_delta_gp'], 1)}` — bù lại một phần mức giảm tổng, ΔGG {_fmt_signed_pp(ch_best['delta_weighted_discount'])}).",
+            f"- Song song đó, bảng tuổi bộ sưu tập (`diag_collection_age.csv`) cho thấy trong Q4 mức giảm giá tăng đồng loạt ở cả hàng mới `≤ 90 ngày` (**{_fmt_pct(age_q4_le['weighted_discount_rate'])}**, biên gộp {_fmt_pct(age_q4_le['gross_margin'])}) lẫn hàng cũ `> 90 ngày` (**{_fmt_pct(age_q4_gt['weighted_discount_rate'])}**, biên gộp {_fmt_pct(age_q4_gt['gross_margin'])}), phản ánh mức chiết khấu Q4 chưa phân tách theo tuổi bộ sưu tập.",
             "",
             "## 5. Hai hành động khuyến nghị ưu tiên",
             "",
-            "### Hành động 1: Tái thiết kế trần giảm giá có điều kiện theo kênh bán và tuổi bộ sưu tập (chấm dứt chiết khấu dàn trải)",
-            f"- **Đối tượng áp dụng**: Kênh **`{ch_worst['group']}`** (nơi gánh {_fmt_signed_pct(ch_worst['contribution_to_total_delta_gp'], 1)} tổng mức giảm `ΔGP` và có mức giảm giá Q4 lên tới {_fmt_pct(ch_worst['weighted_discount_q4'])}) cùng toàn bộ mã hàng thuộc nhóm **tuổi bộ sưu tập `≤ 90 ngày`** (hiện đang bị giảm giá bình quân tới {_fmt_pct(age_q4_le['weighted_discount_rate'])} trong Q4).",
-            "- **Cách thực hiện**: Thiết lập cơ chế phân tầng trần chiết khấu (discount cap): giữ mức chiết khấu thấp cho bộ sưu tập mới `≤ 90 ngày` (thay giảm giá trực tiếp bằng ưu đãi kèm ngưỡng giá trị đơn tối thiểu/bundle), chỉ cho phép mức giảm sâu có mục tiêu cho SKU tồn kho dài ngày `> 90 ngày` và thí điểm trước trên một nhóm cửa hàng/phiên bán `LIVE` có đối chứng.",
-            "- **KPI theo dõi**: (1) Tỷ lệ giảm giá gia quyền theo kênh & nhóm tuổi (`weighted_discount_rate`, mục tiêu thu hẹp áp lực giảm giá Q4 trên hàng `≤ 90 ngày`); (2) Biên lợi nhuận gộp tổng `SUM(g)/SUM(r)` (giữ ngưỡng ≥ 47%–48%); (3) Lợi nhuận gộp tổng `SUM(g)` và tỷ lệ hoàn thành chỉ tiêu `SUM(r)/SUM(revenue_target)`; (4) Tỷ lệ đề nghị đổi hàng (`exchange_request_rate`, cảnh báo nếu vượt ngưỡng nền ~75%).",
-            "- **Giới hạn & giả định**: Phân tích lịch sử chỉ phản ánh tương quan quan sát, **không chứng minh quan hệ nhân quả** về độ co giãn cầu theo giá; nếu siết chiết khấu quá nhanh mà không thử nghiệm A/B có kiểm soát có thể làm giảm sản lượng hoặc tỷ lệ chuyển đổi trên kênh nhạy cảm giá.",
+            "### Hành động 1: Thí điểm cơ chế trần giảm giá phân tầng theo kênh bán và tuổi bộ sưu tập",
+            f"- **Đối tượng áp dụng**: Kênh **`{ch_worst['group']}`** (mức giảm giá Q4 đạt {_fmt_pct(ch_worst['weighted_discount_q4'])}, đóng góp {_fmt_signed_pct(ch_worst['contribution_to_total_delta_gp'], 1)} tổng `ΔGP`) và nhóm hàng **tuổi bộ sưu tập `≤ 90 ngày`** (mức giảm giá Q4 đạt {_fmt_pct(age_q4_le['weighted_discount_rate'])}).",
+            "- **Cách thực hiện**: Thiết kế thử nghiệm A/B có đối chứng trên một nhóm phiên bán `LIVE`/cửa hàng trước khi nhân rộng: áp trần chiết khấu thấp hơn cho bộ sưu tập mới `≤ 90 ngày` (chuyển một phần ưu đãi sang ngưỡng giá trị đơn tối thiểu), đồng thời tập trung mức giảm sâu có mục tiêu cho SKU tồn kho dài ngày `> 90 ngày`.",
+            "- **KPI theo dõi**: (1) Tỷ lệ giảm giá gia quyền theo kênh & nhóm tuổi (`weighted_discount_rate`); (2) Biên lợi nhuận gộp tổng `SUM(g)/SUM(r)` (mục tiêu theo dõi vùng 47%–48%); (3) Lợi nhuận gộp tổng `SUM(g)` và tỷ lệ hoàn thành chỉ tiêu `SUM(r)/SUM(revenue_target)`; (4) Tỷ lệ đề nghị đổi hàng (`exchange_request_rate`, ngưỡng tham chiếu ~75%).",
+            "- **Giới hạn & giả định**: Chưa ước lượng độ co giãn cầu theo giá; cần đánh giá tác động thực tế lên sản lượng và tỷ lệ chuyển đổi trong thí nghiệm A/B trước khi điều chỉnh đồng loạt.",
             "",
-            "### Hành động 2: Tái phân bổ ngân sách khuyến mại và cơ cấu trưng bày giữa nhóm dẫn dắt khối lượng (`TOP`) và các nhóm biên/đơn giá cao bị hụt sản lượng (`DRESS`, `BOTTOM`, `ACCESSORY`)",
-            f"- **Đối tượng áp dụng**: Nhóm hàng **`{cat_worst['group']}`** (`ΔGP = {_fmt_signed_vnd(cat_worst['delta_gp'])} VNĐ`, mất tỷ trọng sản lượng {_fmt_signed_pp(cat_worst['delta_qty_share'])}) và **`BOTTOM`/`ACCESSORY`**, kết hợp tối ưu bán chéo từ nhóm **`{cat_best['group']}`** (nhóm duy nhất tăng lợi nhuận gộp {_fmt_signed_vnd(cat_best['delta_gp'])} VNĐ nhờ tăng tỷ trọng sản lượng lên {_fmt_pct(cat_best['qty_share_q4'])}).",
-            "- **Cách thực hiện**: Tận dụng lưu lượng và sức mua tốt của `TOP` để thiết kế gói bán chéo (`cross-sell`/`bundle` kèm `DRESS`, `BOTTOM`, `ACCESSORY`) nhằm phục hồi sản lượng cho các nhóm có lợi nhuận gộp/đơn vị cao hơn thay vì giảm giá sâu đơn lẻ; đồng thời rà soát lại rổ SKU có chi phí vốn cao trong Q4 (phần `PriceCostMix` toàn chuỗi âm "
+            "### Hành động 2: Tái phân bổ ngân sách khuyến mại và thử nghiệm gói bán chéo giữa `TOP` và `DRESS`, `BOTTOM`, `ACCESSORY`",
+            f"- **Đối tượng áp dụng**: Các nhóm có lợi nhuận gộp Q4 suy giảm mạnh là **`{cat_worst['group']}`** (`ΔGP = {_fmt_signed_vnd(cat_worst['delta_gp'])} VNĐ`, tỷ trọng sản lượng {_fmt_signed_pp(cat_worst['delta_qty_share'])}), **`BOTTOM`** và **`ACCESSORY`**, kết hợp lưu lượng từ nhóm **`{cat_best['group']}`** (`ΔGP = {_fmt_signed_vnd(cat_best['delta_gp'])} VNĐ`, tỷ trọng sản lượng Q4 đạt {_fmt_pct(cat_best['qty_share_q4'])}).",
+            "- **Cách thực hiện**: Thử nghiệm gói bán chéo (`bundle`) gắn `TOP` với `DRESS`/`BOTTOM`/`ACCESSORY` thay vì chiết khấu đơn lẻ sâu trên toàn bộ rổ hàng; đồng thời rà soát cơ cấu SKU có giá vốn cao trong Q4 (thành phần `PriceCostMix` toàn chuỗi là "
             + f"{_fmt_signed_vnd(cat_tot_pc)} VNĐ).",
             "- **KPI theo dõi**: (1) Tỷ trọng sản lượng và đóng góp `ΔGP` theo từng `category` (`diag_decomp_category.csv`); (2) Lợi nhuận gộp bình quân/đơn vị (`gp_per_unit`) và giá trị đơn hoàn tất bình quân (`avg_completed_order_value`); (3) Tỷ lệ hoàn thành chỉ tiêu doanh thu theo `(month, store_id)`.",
-            "- **Giới hạn & giả định**: Hiệu quả bán chéo phụ thuộc vào tồn kho thực tế theo size/màu và hành vi giỏ hàng nhiều món (dữ liệu hiện tại mỗi dòng là 1 giao dịch 1 mặt hàng nên chưa đo trực tiếp tỷ lệ mua kèm trong cùng hóa đơn); cần theo dõi thử nghiệm theo cửa hàng/kênh trước khi mở rộng toàn chuỗi.",
+            "- **Giới hạn & giả định**: Dữ liệu hiện tại ở mức `1 dòng = 1 mặt hàng` nên chưa quan sát trực tiếp hành vi giỏ hàng nhiều món trong cùng hóa đơn; hiệu quả bán chéo phụ thuộc tồn kho size/màu thực tế và cần kiểm chứng bằng thí nghiệm có kiểm soát.",
+            "",
+            "## 6. Giới hạn của phân tích",
+            "",
+            "1. **Phân rã là phép kế toán, không chứng minh nhân quả**: Phép phân rã cộng tính (`ΔGP = Volume + Discount + PriceCostMix`) chỉ phân tách đóng góp thành phần về mặt số học từ dữ liệu đã xảy ra; không chứng minh rằng thay đổi giảm giá là nguyên nhân nhân quả duy nhất của biến động khối lượng hay lợi nhuận.",
+            "2. **Chỉ có dữ liệu năm 2025 và là dữ liệu giả lập**: Toàn bộ dữ liệu chuỗi Sắc Việt là dữ liệu giả lập phục vụ học tập và chỉ bao phủ năm 2025 (chưa có dữ liệu nhiều năm để tách riêng yếu tố mùa vụ cuối năm).",
+            "3. **Chưa ước lượng độ co giãn cầu theo giá (price elasticity)**: Dữ liệu quan sát không đủ để định lượng chính xác sản lượng sẽ thay đổi bao nhiêu % khi tăng/giảm tỷ lệ chiết khấu, nên mọi điều chỉnh giá/chiết khấu cần thí nghiệm A/B có đối chứng.",
+            "4. **Tương quan không phải nhân quả & phạm vi chi phí**: Tương quan quan sát có thể chịu nhiễu bởi các biến chưa đo lường (tồn kho, ngân sách quảng cáo/sàn LIVE, chương trình tiếp thị); ngoài ra, lợi nhuận trong bài chỉ là **lợi nhuận gộp** (chưa trừ chi phí cố định, hoa hồng sàn và chi phí xử lý đổi hàng) và mỗi dòng giao dịch chỉ ghi nhận một mặt hàng.",
             "",
         ]
     )

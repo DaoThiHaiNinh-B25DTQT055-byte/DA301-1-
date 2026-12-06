@@ -61,6 +61,14 @@
 
 - Tổng số giao dịch gắn cờ ngoại lai (`is_outlier=True`): **459** (IQR: 87, P99: 459). Tất cả đều hợp lệ và được giữ lại trong `outputs/clean.csv`.
 
+### Kiểm tra chi tiết 3 giao dịch có doanh thu lớn nhất (so với ngưỡng `P99 = 4,561,235` VNĐ)
+
+| Hạng | `record_id` | Nguồn (`file:row`) | Trạng thái | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | Tỷ lệ so với `P99` | Kiểm tra quy tắc hợp lệ | Kết luận & Lý do |
+|---:|---|---|---|---:|---:|---:|---:|---:|---|---|
+| Top 1 | `D06-004689` | `source_A.csv:2345` | `COMPLETED` | 210 | 758,100 | 3.0% | 154,424,970 | **33.86x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng đủ quy tắc nghiệp vụ, không loại bỏ chỉ vì giá trị lớn |
+| Top 2 | `D06-026571` | `source_A.csv:13286` | `COMPLETED` | 150 | 973,600 | 3.0% | 141,658,800 | **31.06x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng đủ quy tắc nghiệp vụ, không loại bỏ chỉ vì giá trị lớn |
+| Top 3 | `D06-021882` | `source_B.csv:10941` | `COMPLETED` | 150 | 858,800 | 8.0% | 118,514,400 | **25.98x P99** | Khóa/FK:PASS, Kênh/TT:PASS, SL>0 nguyên:PASS, Giá/Vốn>=0:PASS, GG[0,1]:PASS, Tuổi>=0:PASS, CT ROUND_HALF_UP:PASS | **giữ lại** — trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng đủ quy tắc nghiệp vụ, không loại bỏ chỉ vì giá trị lớn |
+
 ## 5. Tổng hợp sự kiện (`events.csv`) khi nối vào bảng sạch
 
 - Tổng dòng sự kiện gốc: **71,977** (`35,916` mã `record_id` duy nhất).

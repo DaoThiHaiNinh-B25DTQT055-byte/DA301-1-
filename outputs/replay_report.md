@@ -1,6 +1,6 @@
 # Báo cáo Kiểm thử Chạy lại & Tính Bất biến (`replay_batch.csv`)
 
-> Nguồn truy vết: `outputs/replay_result.json` (thời điểm chạy: `2026-12-05T17:28:46.534157+00:00`). Dữ liệu replay được làm sạch bằng chính hàm `skills.data_prep.run_data_prep` (không khai báo ngưỡng riêng) và kiểm thử trên các bản sao tạm của `state/` — tuyệt đối **không** ghi đè `state/` và **không** đưa tháng `01/2026` vào KPI lịch sử 2025.
+> Nguồn truy vết: `outputs/replay_result.json` (thời điểm chạy: `2026-12-06T09:31:21.732756+00:00`). Dữ liệu replay được làm sạch bằng chính hàm `skills.data_prep.run_data_prep` (không khai báo ngưỡng riêng) và kiểm thử trên các bản sao tạm của `state/` — tuyệt đối **không** ghi đè `state/` và **không** đưa tháng `01/2026` vào KPI lịch sử 2025.
 
 ## 1. So sánh Trước / Sau khi nạp `replay_batch.csv` (2 lần chạy độc lập từ cùng `state/` gốc)
 
@@ -13,7 +13,7 @@
 | Tổng doanh thu `SUM(r)` (VNĐ) | 77,115,552,503 | 78,807,994,740 | 78,807,994,740 | 78,807,994,740 |
 | Tổng lợi nhuận gộp `SUM(g)` (VNĐ) | 36,679,788,679 | 37,486,479,188 | 37,486,479,188 | 37,486,479,188 |
 | SHA-256 tập khóa `record_id` | — | `e135e00a132ccb8f...` | `e135e00a132ccb8f...` | `e135e00a132ccb8f...` |
-| Thời gian thực thi (giây) | — | 4.3886s | 3.9346s | 4.1152s |
+| Thời gian thực thi (giây) | — | 4.3034s | 3.8981s | 4.1060s |
 
 ## 2. Kết quả kiểm định bất biến (Assertions)
 

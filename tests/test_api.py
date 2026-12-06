@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 client = TestClient(app)
 
 
-def test_api_end_to_end_flow() -> None:
+def test_api_end_to_end_flow(record_test_case) -> None:
     # 1. Health check
     r_health = client.get("/api/health")
     assert r_health.status_code == 200
@@ -102,3 +102,12 @@ def test_api_end_to_end_flow() -> None:
     assert logs_body["count"] >= 6
     steps_seen = {e["step"] for e in logs_body["entries"]}
     assert {"data_prep", "eda", "kpi", "diagnose", "orchestrator", "replay"}.issubset(steps_seen)
+
+    record_test_case(
+        code="TC-14",
+        title="test_api_end_to_end_flow",
+        input_desc="FastAPI TestClient gọi đủ 8 luồng: /api/health, /api/validate-builtin, /api/run (De_06), /api/upload (thiếu cột discount_rate) -> /api/run lỗi G1, /api/replay, /api/download & /api/download-zip, /api/logs",
+        expected="Chạy thật qua agent/orchestrator & skills; G1-G4 Đạt (45.120 dòng sạch, 9 biểu đồ PNG); upload thiếu cột dừng ở G1 và bảo toàn kết quả hợp lệ cũ; replay OK không trùng khóa; ZIP đủ artifact & logs",
+        actual=f"status=SUCCESS (45,120 clean, {len(run_body['charts'])} charts); thiếu cột failed_gate=G1 & preserved=True; replay=OK; ZIP hợp lệ; logs={logs_body['count']} dòng",
+        evidence="`tests/test_api.py::test_api_end_to_end_flow`, `api/index.py`, `logs/pytest_output.txt`",
+    )

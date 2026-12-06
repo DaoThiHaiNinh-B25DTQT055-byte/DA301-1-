@@ -1,6 +1,6 @@
 {
   "status": "OK",
-  "generated_at": "2026-12-05T17:28:24.552959+00:00",
+  "generated_at": "2026-12-06T09:30:59.884093+00:00",
   "source_A_rows": 24000,
   "source_B_rows": 24480,
   "raw_rows": 48480,
@@ -80,12 +80,12 @@
     "excluded_non_clean_event_record_ids": 2192
   },
   "outputs": {
-    "clean": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\clean.csv",
-    "quarantine": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quarantine.csv",
-    "duplicates": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\duplicates.csv",
-    "outliers": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\outliers.csv",
-    "quality_report_md": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quality_report.md",
-    "quality_report_csv": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\quality_report.csv",
-    "reconciliation": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_9853e13283\\reconciliation.json"
+    "clean": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\clean.csv",
+    "quarantine": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\quarantine.csv",
+    "duplicates": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\duplicates.csv",
+    "outliers": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\outliers.csv",
+    "quality_report_md": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\quality_report.md",
+    "quality_report_csv": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\quality_report.csv",
+    "reconciliation": "C:\\Users\\Admin\\Downloads\\DA301_GK\\.outputs_staging_4e1797cffd\\reconciliation.json"
   }
 }

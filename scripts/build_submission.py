@@ -67,7 +67,7 @@ def fmt_signed_pp(val: Any, dec: int = 2) -> str:
     if val is None or pd.isna(val):
         return "NA"
     num = float(val) * 100.0
-    return f"{'+' if num > 0 else ''}{num:.{dec}f} đ%"
+    return f"{'+' if num > 0 else ''}{num:.{dec}f} điểm %"
 
 
 def load_all_artifacts() -> dict[str, Any]:
@@ -325,7 +325,7 @@ def build_docx_report(d: dict[str, Any], target_path: Path) -> None:
     )
     _add_styled_table(
         doc,
-        ["Nhóm hàng (category)", "GP Q3 (VNĐ)", "GP Q4 (VNĐ)", "ΔGP (VNĐ)", "% Đóng góp Δ", "Δ Giảm giá", "Khối lượng", "Giảm giá", "Giá/Vốn/Mix"],
+        ["Nhóm hàng (category)", "GP Q3 (VNĐ)", "GP Q4 (VNĐ)", "ΔGP (VNĐ)", "% đóng góp Δ", "Δ Giảm giá", "Khối lượng", "Giảm giá", "Giá/Vốn/Mix"],
         [
             [
                 str(r["group"]),
@@ -341,11 +341,17 @@ def build_docx_report(d: dict[str, Any], target_path: Path) -> None:
             for _, r in cat_df.iterrows()
         ],
     )
+    note_cat = doc.add_paragraph(
+        "Chú thích dấu: '% đóng góp Δ' dương nghĩa là nhóm đó góp vào mức GIẢM của lợi nhuận gộp; âm nghĩa là bù lại."
+    )
+    for r in note_cat.runs:
+        r.italic = True
+        r.font.size = Pt(8.5)
     _add_chart(doc, "waterfall_category.png", "Hình 6: Biểu đồ thác nước đóng góp theo Nhóm hàng vào ΔGP Q3 → Q4/2025 (outputs/charts/waterfall_category.png).", 5.8)
 
     _add_styled_table(
         doc,
-        ["Kênh bán (channel)", "GP Q3 (VNĐ)", "GP Q4 (VNĐ)", "ΔGP (VNĐ)", "% Đóng góp Δ", "Δ Giảm giá", "Khối lượng", "Giảm giá", "Giá/Vốn/Mix"],
+        ["Kênh bán (channel)", "GP Q3 (VNĐ)", "GP Q4 (VNĐ)", "ΔGP (VNĐ)", "% đóng góp Δ", "Δ Giảm giá", "Khối lượng", "Giảm giá", "Giá/Vốn/Mix"],
         [
             [
                 str(r["group"]),
@@ -361,6 +367,12 @@ def build_docx_report(d: dict[str, Any], target_path: Path) -> None:
             for _, r in ch_df.iterrows()
         ],
     )
+    note_ch = doc.add_paragraph(
+        "Chú thích dấu: '% đóng góp Δ' dương nghĩa là nhóm đó góp vào mức GIẢM của lợi nhuận gộp; âm nghĩa là bù lại."
+    )
+    for r in note_ch.runs:
+        r.italic = True
+        r.font.size = Pt(8.5)
     _add_chart(doc, "waterfall_channel.png", "Hình 7: Biểu đồ thác nước đóng góp theo Kênh bán vào ΔGP Q3 → Q4/2025 (outputs/charts/waterfall_channel.png).", 5.8)
 
     age_25_le = age_df[(age_df["scope"] == "FULL_2025") & (age_df["age_group"] == "<=90_days")].iloc[0]
@@ -463,7 +475,7 @@ def build_docx_report(d: dict[str, Any], target_path: Path) -> None:
         ["Module", "Trước khi sửa", "Cách sửa", "Sau khi sửa"],
         [
             ["skills/eda.py (Spearman narrative)", "Hardcode 'tương quan đồng biến rất mạnh' dù ρ = 0,0037, p = 0,4597", "Rẽ nhánh động theo α = 0,05 và |ρ|", "Kết luận chính xác: không có ý nghĩa thống kê (|ρ| = 0,0037 ≈ 0)"],
-            ["skills/eda.py (H1 conclusion)", "Chỉ xét dấu (+0,12 đ% / -0,13 đ%) nên báo 'Ủng hộ H1', bỏ qua p = 0,3383 / 0,3104", "Yêu cầu đồng thời dấu & Mann-Whitney p < 0,05", "Kết luận: Không ủng hộ H1 về mặt thống kê ở α = 0,05"],
+            ["skills/eda.py (H1 conclusion)", "Chỉ xét dấu (+0,12 điểm % / -0,13 điểm %) nên báo 'Ủng hộ H1', bỏ qua p = 0,3383 / 0,3104", "Yêu cầu đồng thời dấu & Mann-Whitney p < 0,05", "Kết luận: Không ủng hộ H1 về mặt thống kê ở α = 0,05"],
             ["skills/diagnose.py & eda.py (CLI)", "Chạy trực tiếp python skills/diagnose.py lỗi ModuleNotFoundError", "Bổ sung _PROJECT_ROOT vào sys.path", "Chạy trực tiếp CLI & import package đều exit 0"],
             ["skills/diagnose.py (collection_age chart)", "Legend góc trên-phải che nhãn 10,37% và 10,47% cột Q4", "Đặt legend ncol=2 góc trên-trái, nâng ylim 1,32x", "Kiểm tra trực quan ảnh PNG: không còn chồng chữ"],
         ],
@@ -726,7 +738,7 @@ def build_pptx_slides(d: dict[str, Any], target_path: Path) -> None:
         4.95,
         5.4,
         [
-            "DRESS (-467,2 tr | +51,3% Δ): kéo giảm lớn nhất do mất tỷ trọng SL (-2,92 đ%, Khối lượng -231,4 tr) + tăng giảm giá (+3,54 đ%, -169,7 tr).",
+            "DRESS (-467,2 tr | +51,3% Δ): kéo giảm lớn nhất do mất tỷ trọng SL (-2,92 điểm %, Khối lượng -231,4 tr) + tăng giảm giá (+3,54 điểm %, -169,7 tr).",
             "BOTTOM (-346,3 tr | +38,0% Δ): Khối lượng -103,7 tr, Giảm giá -186,9 tr, Giá/Vốn -55,7 tr.",
             "ACCESSORY (-329,0 tr | +36,1% Δ): Khối lượng -60,2 tr, Giảm giá -175,3 tr, Giá/Vốn -93,5 tr.",
             "TOP (+231,9 tr | -25,5% Δ): nhóm DUY NHẤT tăng lợi nhuận gộp nhờ tỷ trọng SL nhảy 25,98% → 31,71% (Khối lượng +606,1 tr > Giảm giá -232,5 tr).",
@@ -738,7 +750,7 @@ def build_pptx_slides(d: dict[str, Any], target_path: Path) -> None:
 
     # SLIDE 7: Phân rã theo Kênh bán (channel) & H1
     s7 = prs.slides.add_slide(blank)
-    _add_header(s7, "5b. Phân rã ΔGP Q3 → Q4 theo Kênh bán (Channel) & Tuổi BST", "Kênh LIVE là tâm điểm chiết khấu (+11,98 đ%) — Gánh 112,0% tổng mức giảm")
+    _add_header(s7, "5b. Phân rã ΔGP Q3 → Q4 theo Kênh bán (Channel) & Tuổi BST", "Kênh LIVE là tâm điểm chiết khấu (+11,98 điểm %) — Gánh 112,0% tổng mức giảm")
     s7.shapes.add_picture(str(OUT / "charts" / "waterfall_channel.png"), PptIn(0.45), PptIn(1.3), width=PptIn(7.3))
     _add_bullets(
         s7,
@@ -747,9 +759,9 @@ def build_pptx_slides(d: dict[str, Any], target_path: Path) -> None:
         4.95,
         5.4,
         [
-            "LIVE (-1.020,3 tr | +112,0% Δ): Giảm giá nhảy vọt từ 6,69% lên 18,67% (+11,98 đ%), riêng hiệu ứng giảm giá kéo tụt -794,7 triệu VNĐ.",
-            "STORE (-140,3 tr | +15,4% Δ): Giảm giá giảm nhẹ (-0,27 đ%), sụt giảm chủ yếu ở PriceCostMix (-165,9 tr).",
-            "WEB (+249,9 tr | -27,4% Δ): Giảm giá ổn định (-0,13 đ%), tăng mạnh khối lượng (+332,7 tr), bù một phần sụt giảm của LIVE.",
+            "LIVE (-1.020,3 tr | +112,0% Δ): Giảm giá nhảy vọt từ 6,69% lên 18,67% (+11,98 điểm %), riêng hiệu ứng giảm giá kéo tụt -794,7 triệu VNĐ.",
+            "STORE (-140,3 tr | +15,4% Δ): Giảm giá giảm nhẹ (-0,27 điểm %), sụt giảm chủ yếu ở PriceCostMix (-165,9 tr).",
+            "WEB (+249,9 tr | -27,4% Δ): Giảm giá ổn định (-0,13 điểm %), tăng mạnh khối lượng (+332,7 tr), bù một phần sụt giảm của LIVE.",
             f"Kiểm chứng H1 (KHÔNG ỦNG HỘ về mặt thống kê): Spearman tuổi BST vs giảm giá ρ = {corr['spearman']['rho']:.4f} (p = {corr['spearman']['p_value']:.4f}); trong Q4 hàng mới ≤90 ngày bị giảm giá tới 10,37% gần bằng hàng >90 ngày (10,47%, p > 0,05).",
         ],
         font_size=12,
@@ -766,8 +778,8 @@ def build_pptx_slides(d: dict[str, Any], target_path: Path) -> None:
         6.1,
         5.5,
         [
-            "Insight 1 — Chiết khấu ăn mòn lợi nhuận gộp: Giảm giá gia quyền tăng +3,56 đ% (6,89% → 10,45%) làm bốc hơi -764,4 triệu VNĐ (83,9% |ΔGP|), trong khi tăng trưởng sản lượng chung (+226,9 tr) chỉ bù được 29,7%.",
-            "Insight 2 — Dịch chuyển cơ cấu nhóm hàng phân hóa mạnh: Cả 4 nhóm cùng tăng giảm giá ~3,5–3,6 đ%, nhưng DRESS (-467,2 tr), BOTTOM (-346,3 tr), ACCESSORY (-329,0 tr) mất sản lượng trong khi TOP tăng +231,9 tr nhờ tăng tỷ trọng SL lên 31,71%.",
+            "Insight 1 — Chiết khấu ăn mòn lợi nhuận gộp: Giảm giá gia quyền tăng +3,56 điểm % (6,89% → 10,45%) làm bốc hơi -764,4 triệu VNĐ (83,9% |ΔGP|), trong khi tăng trưởng sản lượng chung (+226,9 tr) chỉ bù được 29,7%.",
+            "Insight 2 — Dịch chuyển cơ cấu nhóm hàng phân hóa mạnh: Cả 4 nhóm cùng tăng giảm giá ~3,5–3,6 điểm %, nhưng DRESS (-467,2 tr), BOTTOM (-346,3 tr), ACCESSORY (-329,0 tr) mất sản lượng trong khi TOP tăng +231,9 tr nhờ tăng tỷ trọng SL lên 31,71%.",
             "Insight 3 — Điểm nóng kênh LIVE & giảm giá dàn trải không phân tuổi hàng: Riêng LIVE giảm -1.020,3 tr (+112% ΔGP) do chiết khấu Q4 đạt 18,67%; đồng thời hàng mới ≤90 ngày bị giảm giá tới 10,37% ngang hàng cũ >90 ngày (10,47%).",
         ],
         font_size=12.5,
@@ -923,7 +935,7 @@ def build_phan_cong_md(d: dict[str, Any], target_path: Path) -> None:
             "| **Hoàng Thanh Nam** "
             "| Xây dựng Skill `diagnose` (Task 4b), so sánh Q3 vs Q4 cùng 30 cửa hàng, phân rã `ΔGP` 2 chiều (`category`, `channel` + `region`, `segment`) và cơ chế, so sánh tuổi BST `≤90` vs `>90`, viết 3 insights & 2 hành động. "
             "| `skills/diagnose.py`, `skills/diagnose/SKILL.md`, `outputs/diag_*.csv`, `diag_hypotheses_q3_q4.json`, 3 ảnh `waterfall_{category,channel}.png`, `collection_age_compare.png`, `outputs/insights.md`. "
-            f"| Trình bày `ΔGP = {fmt_signed_vnd(ov.loc['total_gross_profit','delta_q4_minus_q3'])} VNĐ ({fmt_signed_pct(ov.loc['total_gross_profit','pct_change_vs_q3'])})` khi giảm giá tăng `{fmt_signed_pp(ov.loc['weighted_discount_rate','delta_q4_minus_q3'])}`; phân rã `category` (`{cat_worst['group']}` `{fmt_signed_vnd(cat_worst['delta_gp'])}`, `{cat_best['group']}` `{fmt_signed_vnd(cat_best['delta_gp'])}`) và `channel` (`{ch_worst['group']}` `{fmt_signed_vnd(ch_worst['delta_gp'])}` với ΔGG `+11,98 đ%`, `{ch_best['group']}` `{fmt_signed_vnd(ch_best['delta_gp'])}`) khớp 100% từng chiều; giải thích H1 không ủng hộ (`p>0,05`), H2 ủng hộ và 2 hành động không suy diễn nhân quả. "
+            f"| Trình bày `ΔGP = {fmt_signed_vnd(ov.loc['total_gross_profit','delta_q4_minus_q3'])} VNĐ ({fmt_signed_pct(ov.loc['total_gross_profit','pct_change_vs_q3'])})` khi giảm giá tăng `{fmt_signed_pp(ov.loc['weighted_discount_rate','delta_q4_minus_q3'])}`; phân rã `category` (`{cat_worst['group']}` `{fmt_signed_vnd(cat_worst['delta_gp'])}`, `{cat_best['group']}` `{fmt_signed_vnd(cat_best['delta_gp'])}`) và `channel` (`{ch_worst['group']}` `{fmt_signed_vnd(ch_worst['delta_gp'])}` với ΔGG `+11,98 điểm %`, `{ch_best['group']}` `{fmt_signed_vnd(ch_best['delta_gp'])}`) khớp 100% từng chiều; giải thích H1 không ủng hộ (`p>0,05`), H2 ủng hộ và 2 hành động không suy diễn nhân quả. "
             "| Là bước phân tích cuối (`run_diagnose`) cấp đầu ra kiểm chứng cho Chốt `G4` và nguồn dữ liệu trực tiếp cho tab Phân rã & Insights trên giao diện web. |"
         ),
         (

@@ -1,12 +1,12 @@
 {
   "status": "OK",
-  "generated_at": "2026-12-05T17:28:46.534157+00:00",
+  "generated_at": "2026-12-06T09:31:21.732756+00:00",
   "state_dir": "C:\\Users\\Admin\\Downloads\\DA301_GK\\state",
   "replay_path": "C:\\Users\\Admin\\Downloads\\DA301_GK\\data\\raw\\replay_batch.csv",
   "reused_skill": "skills.data_prep.run_data_prep (zero separate thresholds)",
   "run_1": {
     "run_label": "run_1",
-    "duration_sec": 4.3886,
+    "duration_sec": 4.3034,
     "replay_raw_rows": 1050,
     "replay_clean_rows": 1050,
     "replay_quarantine_rows": 0,
@@ -38,7 +38,7 @@
   },
   "run_2": {
     "run_label": "run_2",
-    "duration_sec": 3.9346,
+    "duration_sec": 3.8981,
     "replay_raw_rows": 1050,
     "replay_clean_rows": 1050,
     "replay_quarantine_rows": 0,
@@ -70,7 +70,7 @@
   },
   "sequential_double_upsert_check": {
     "run_label": "run_1_plus_replay_again",
-    "duration_sec": 4.1152,
+    "duration_sec": 4.106,
     "replay_raw_rows": 1050,
     "replay_clean_rows": 1050,
     "replay_quarantine_rows": 0,

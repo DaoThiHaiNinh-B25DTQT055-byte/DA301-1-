@@ -441,6 +441,7 @@ def _build_quality_reports(
     reason_combo_counts: Counter[str],
     outlier_summary: dict[str, Any],
     events_summary: dict[str, Any],
+    top3_outliers: list[dict[str, Any]] | None = None,
 ) -> None:
     """Write outputs/quality_report.csv and outputs/quality_report.md."""
     csv_rows: list[dict[str, Any]] = [
@@ -614,6 +615,29 @@ def _build_quality_reports(
         [
             "",
             f"- Tổng số giao dịch gắn cờ ngoại lai (`is_outlier=True`): **{outlier_summary['total_flagged']:,}** (IQR: {outlier_summary['flagged_iqr']:,}, P99: {outlier_summary['flagged_p99']:,}). Tất cả đều hợp lệ và được giữ lại trong `outputs/clean.csv`.",
+        ]
+    )
+    if top3_outliers:
+        rev_p99 = float(outlier_summary["metrics"]["revenue"]["p99"])
+        md_lines.extend(
+            [
+                "",
+                f"### Kiểm tra chi tiết 3 giao dịch có doanh thu lớn nhất (so với ngưỡng `P99 = {rev_p99:,.0f}` VNĐ)",
+                "",
+                "| Hạng | `record_id` | Nguồn (`file:row`) | Trạng thái | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | Tỷ lệ so với `P99` | Kiểm tra quy tắc hợp lệ | Kết luận & Lý do |",
+                "|---:|---|---|---|---:|---:|---:|---:|---:|---|---|",
+            ]
+        )
+        for rank_idx, item in enumerate(top3_outliers, start=1):
+            md_lines.append(
+                f"| Top {rank_idx} | `{item['record_id']}` | `{item['source_file']}:{item['source_row']}` "
+                f"| `{item['status']}` | {item['quantity']:,} | {item['unit_price']:,} "
+                f"| {item['discount_rate']*100:.1f}% | {item['revenue']:,} | **{item['ratio_vs_p99']:.2f}x P99** "
+                f"| {item['rules_checked']} | **giữ lại** — {item['keep_reason']} |"
+            )
+
+    md_lines.extend(
+        [
             "",
             "## 5. Tổng hợp sự kiện (`events.csv`) khi nối vào bảng sạch",
             "",
@@ -1150,6 +1174,51 @@ def run_data_prep(
             col: int((clean_df[col].isna() | (clean_df[col].astype(str).str.strip() == "")).sum())
             for col in REQUIRED_TXN_COLUMNS
         }
+        top3_outliers: list[dict[str, Any]] = []
+        if len(clean_df) > 0:
+            rev_p99_clean = float(outlier_summary["metrics"]["revenue"]["p99"])
+            work_top = clean_df.copy()
+            work_top["_rev_sort"] = pd.to_numeric(work_top["revenue"], errors="coerce").fillna(0)
+            work_top["_qty_sort"] = pd.to_numeric(work_top["quantity"], errors="coerce").fillna(0)
+            top3_df = work_top.sort_values(
+                by=["_rev_sort", "_qty_sort", "record_id"], ascending=[False, False, True]
+            ).head(3)
+            for _, trow in top3_df.iterrows():
+                qty_d = Decimal(str(trow["quantity"]))
+                price_d = Decimal(str(trow["unit_price"]))
+                cost_d = Decimal(str(trow["unit_cost"]))
+                disc_d = Decimal(str(trow["discount_rate"]))
+                rev_d = Decimal(str(trow["revenue"]))
+                age_d = Decimal(str(trow["collection_age_days"]))
+                exp_rev = (
+                    _round_half_up_vnd(qty_d * price_d * (Decimal("1") - disc_d))
+                    if str(trow["status"]) == "COMPLETED"
+                    else Decimal("0")
+                )
+                checks = [
+                    f"Khóa/FK:{'PASS' if (trow['region'] and trow['category'] and trow['segment']) else 'FAIL'}",
+                    f"Kênh/TT:{'PASS' if (trow['channel'] in VALID_CHANNELS and trow['status'] in VALID_STATUSES) else 'FAIL'}",
+                    f"SL>0 nguyên:{'PASS' if (qty_d > 0 and _is_integral_decimal(qty_d)) else 'FAIL'}",
+                    f"Giá/Vốn>=0:{'PASS' if (price_d >= 0 and cost_d >= 0) else 'FAIL'}",
+                    f"GG[0,1]:{'PASS' if (Decimal('0') <= disc_d <= Decimal('1')) else 'FAIL'}",
+                    f"Tuổi>=0:{'PASS' if (age_d >= 0 and _is_integral_decimal(age_d)) else 'FAIL'}",
+                    f"CT ROUND_HALF_UP:{'PASS' if rev_d == exp_rev else 'FAIL'}",
+                ]
+                top3_outliers.append(
+                    {
+                        "record_id": str(trow["record_id"]),
+                        "source_file": str(trow["source_file"]),
+                        "source_row": int(trow["source_row"]),
+                        "status": str(trow["status"]),
+                        "quantity": int(qty_d),
+                        "unit_price": int(price_d),
+                        "discount_rate": float(disc_d),
+                        "revenue": int(rev_d),
+                        "ratio_vs_p99": float(rev_d) / rev_p99_clean if rev_p99_clean > 0 else 0.0,
+                        "rules_checked": ", ".join(checks),
+                        "keep_reason": "trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng đủ quy tắc nghiệp vụ, không loại bỏ chỉ vì giá trị lớn",
+                    }
+                )
         _build_quality_reports(
             out_dir=out_path,
             raw_rows=raw_rows,
@@ -1164,6 +1233,7 @@ def run_data_prep(
             reason_combo_counts=reason_combo_counts,
             outlier_summary=outlier_summary,
             events_summary=events_summary,
+            top3_outliers=top3_outliers,
         )
 
         # 7. reconciliation.json

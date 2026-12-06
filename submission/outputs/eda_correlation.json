@@ -17,6 +17,23 @@
   "distribution_diagnostics": {
     "discount_rate_min": 0.0,
     "discount_rate_max": 0.27,
+    "discount_rate_unique_levels": 11,
+    "discount_rate_levels": [
+      0.0,
+      0.03,
+      0.05,
+      0.08,
+      0.1,
+      0.12,
+      0.15,
+      0.17,
+      0.2,
+      0.22,
+      0.27
+    ],
+    "discount_rate_tied_rows": 39780,
+    "discount_rate_row_tie_share": 1.0,
+    "discount_rate_pair_tie_rate": 0.147422,
     "discount_rate_zero_count": 6141,
     "discount_rate_zero_share": 0.154374,
     "discount_rate_skewness": 0.6797,
@@ -24,5 +41,6 @@
     "collection_age_days_max": 400,
     "collection_age_days_skewness": 0.0019
   },
-  "rationale_spearman": "Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá có thể đơn điệu phi tuyến (giảm giá tăng theo bậc tuổi tồn kho chứ không tuyến tính đều). Hệ số Pearson được tính kèm để đối chiếu mức độ tuyến tính."
+  "rationale_spearman": "Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá có thể đơn điệu phi tuyến thay vì tuyến tính đều. Hệ số Pearson được tính kèm để đối chiếu.",
+  "limitations_ties": "Biến discount_rate chỉ nhận 11 mức giá trị rời rạc trên 39,780 giao dịch (tỷ lệ dòng nằm trong nhóm giá trị trùng = 100.00%, tỷ lệ cặp trùng = 14.74%). Do Spearman gặp nhiều giá trị trùng (ties), hệ số gần 0 chỉ có nghĩa là không có liên hệ đơn điệu đáng kể, không phủ nhận mọi dạng quan hệ khác (phi đơn điệu, theo ngưỡng hoặc có điều kiện theo kênh/nhóm hàng)."
 }

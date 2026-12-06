@@ -163,6 +163,17 @@ def _compute_correlation(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]
     zero_disc_count = int((y == 0.0).sum())
     zero_disc_share = zero_disc_count / n_pairs if n_pairs > 0 else 0.0
 
+    # Discrete levels & tie diagnostics for discount_rate (crucial for Spearman interpretation)
+    uniq_vals, uniq_counts = np.unique(y, return_counts=True)
+    disc_unique_levels = int(len(uniq_vals))
+    disc_tied_rows = int(np.sum(uniq_counts[uniq_counts > 1]))
+    disc_row_tie_share = disc_tied_rows / n_pairs if n_pairs > 0 else 0.0
+    disc_pair_tie_rate = (
+        float(np.sum(uniq_counts * (uniq_counts - 1))) / float(n_pairs * (n_pairs - 1))
+        if n_pairs > 1
+        else 0.0
+    )
+
     corr_obj = {
         "scope": "COMPLETED transactions with non-null collection_age_days and discount_rate",
         "variables": ["collection_age_days", "discount_rate"],
@@ -179,6 +190,11 @@ def _compute_correlation(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]
         "distribution_diagnostics": {
             "discount_rate_min": float(np.min(y)),
             "discount_rate_max": float(np.max(y)),
+            "discount_rate_unique_levels": disc_unique_levels,
+            "discount_rate_levels": [round(float(v), 6) for v in uniq_vals],
+            "discount_rate_tied_rows": disc_tied_rows,
+            "discount_rate_row_tie_share": round(disc_row_tie_share, 6),
+            "discount_rate_pair_tie_rate": round(disc_pair_tie_rate, 6),
             "discount_rate_zero_count": zero_disc_count,
             "discount_rate_zero_share": round(zero_disc_share, 6),
             "discount_rate_skewness": round(float(stats.skew(y, bias=False)), 4),
@@ -190,8 +206,13 @@ def _compute_correlation(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]
             "Chọn hệ số tương quan hạng Spearman làm thước đo chính vì biến discount_rate "
             "bị chặn trong đoạn [0, 1], có tỷ lệ lớn giá trị bằng 0 (không giảm giá), "
             "phân phối lệch không chuẩn và quan hệ giữa tuổi bộ sưu tập với tỷ lệ giảm giá "
-            "có thể đơn điệu phi tuyến (giảm giá tăng theo bậc tuổi tồn kho chứ không tuyến tính đều). "
-            "Hệ số Pearson được tính kèm để đối chiếu mức độ tuyến tính."
+            "có thể đơn điệu phi tuyến thay vì tuyến tính đều. Hệ số Pearson được tính kèm để đối chiếu."
+        ),
+        "limitations_ties": (
+            f"Biến discount_rate chỉ nhận {disc_unique_levels} mức giá trị rời rạc trên {n_pairs:,} giao dịch "
+            f"(tỷ lệ dòng nằm trong nhóm giá trị trùng = {disc_row_tie_share*100:.2f}%, tỷ lệ cặp trùng = {disc_pair_tie_rate*100:.2f}%). "
+            "Do Spearman gặp nhiều giá trị trùng (ties), hệ số gần 0 chỉ có nghĩa là không có liên hệ đơn điệu đáng kể, "
+            "không phủ nhận mọi dạng quan hệ khác (phi đơn điệu, theo ngưỡng hoặc có điều kiện theo kênh/nhóm hàng)."
         ),
     }
     (out_dir / "eda_correlation.json").write_text(
@@ -200,23 +221,25 @@ def _compute_correlation(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]
     return corr_obj
 
 
-def _audit_outlier_cases(comp_df: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
-    """Step 4: Select top 2 highest-revenue txns + 1 distinct high-quantity example and verify rules."""
+def _audit_outlier_cases(
+    comp_df: pd.DataFrame, rev_stats: dict[str, Any], out_dir: Path
+) -> pd.DataFrame:
+    """Step 4: Select top 3 highest-revenue txns (+ 1 distinct high-quantity example) and verify rules."""
+    p99_rev = float(rev_stats["p99"])
     top_rev = comp_df.sort_values(
         by=["revenue_num", "quantity_num", "record_id"], ascending=[False, False, True]
-    ).head(2)
+    ).head(3)
     selected_ids = list(top_rev["record_id"])
 
-    # Pick top quantity row not already in top_rev
+    # Pick top quantity row not already in top 3 revenue
     rem = comp_df[~comp_df["record_id"].isin(selected_ids)].sort_values(
         by=["quantity_num", "revenue_num", "record_id"], ascending=[False, False, True]
     )
     cases_list = [
-        ("Top 1 doanh thu lớn nhất", top_rev.iloc[0]),
-        ("Top 2 doanh thu lớn nhất", top_rev.iloc[1]),
+        (f"Top {i} doanh thu lớn nhất", top_rev.iloc[i - 1]) for i in range(1, len(top_rev) + 1)
     ]
     if len(rem) > 0:
-        cases_list.append(("Ví dụ quantity lớn (khác Top 2 doanh thu)", rem.iloc[0]))
+        cases_list.append(("Ví dụ quantity lớn (khác Top 3 doanh thu)", rem.iloc[0]))
 
     audit_rows: list[dict[str, Any]] = []
     for role_label, row in cases_list:
@@ -243,6 +266,7 @@ def _audit_outlier_cases(comp_df: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
         all_valid = all(
             [rule_keys, rule_fk, rule_cat, rule_qty, rule_price_cost, rule_disc, rule_age, rule_formula]
         )
+        ratio_vs_p99 = round(float(rev) / p99_rev, 2) if p99_rev > 0 else 0.0
 
         audit_rows.append(
             {
@@ -264,6 +288,8 @@ def _audit_outlier_cases(comp_df: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
                 "collection_age_days": int(age),
                 "revenue": int(rev),
                 "gross_profit": int(Decimal(row["gross_profit_str"])),
+                "p99_revenue": round(p99_rev, 2),
+                "ratio_vs_p99": ratio_vs_p99,
                 "check_keys_and_fk": "PASS" if (rule_keys and rule_fk) else "FAIL",
                 "check_channel_status": "PASS" if rule_cat else "FAIL",
                 "check_qty_positive_int": "PASS" if rule_qty else "FAIL",
@@ -272,6 +298,11 @@ def _audit_outlier_cases(comp_df: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
                 "check_age_nonneg_int": "PASS" if rule_age else "FAIL",
                 "check_revenue_formula": "PASS" if rule_formula else "FAIL",
                 "decision": "giữ lại" if all_valid else "kiểm tra lại",
+                "keep_reason": (
+                    "trong miền hợp lệ, giao dịch bán số lượng lớn đáp ứng mọi quy tắc nghiệp vụ, không loại ngoại lai chỉ vì lớn"
+                    if all_valid
+                    else "vi phạm quy tắc cần kiểm tra"
+                ),
             }
         )
 
@@ -280,7 +311,9 @@ def _audit_outlier_cases(comp_df: pd.DataFrame, out_dir: Path) -> pd.DataFrame:
     return audit_df
 
 
-def _verify_hypotheses(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]:
+def _verify_hypotheses(
+    comp_df: pd.DataFrame, corr_obj: dict[str, Any], out_dir: Path
+) -> dict[str, Any]:
     """Step 5: Verify H1 (age > 90 vs <= 90) and H2 (Q3 vs Q4 GP change drivers)."""
     # --- H1: collection_age_days > 90 vs <= 90 ---
     def _group_metrics(df_sub: pd.DataFrame) -> dict[str, Any]:
@@ -333,17 +366,20 @@ def _verify_hypotheses(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]:
 
     h1_disc_diff = m_gt90["weighted_discount_rate"] - m_le90["weighted_discount_rate"]
     h1_gm_diff = m_gt90["gross_margin"] - m_le90["gross_margin"]
+    sp_rho = float(corr_obj["spearman"]["rho"])
+    sp_p = float(corr_obj["spearman"]["p_value"])
+    n_pairs = int(corr_obj["n_valid_pairs"])
+
+    # Code-computed H1 decision rule:
+    # If |Spearman rho| < 0.1 AND p > 0.05 AND |diff_weighted_discount| < 1 pp (0.01) -> "KHÔNG ĐƯỢC ỦNG HỘ"
     h1_direction_match = (h1_disc_diff > 0) and (h1_gm_diff < 0)
-    h1_stat_sig = (float(mw_disc.pvalue) < 0.05) and (float(mw_gm.pvalue) < 0.05)
-    if h1_direction_match and h1_stat_sig:
-        h1_conclusion = "Ủng hộ H1 (có ý nghĩa thống kê ở mức α = 0.05)"
-    elif h1_direction_match and not h1_stat_sig:
-        h1_conclusion = (
-            "Không ủng hộ H1 về mặt thống kê (chênh lệch điểm đúng chiều nhưng rất nhỏ "
-            "và không có ý nghĩa thống kê ở mức α = 0.05)"
-        )
+    h1_stat_sig = (sp_p < 0.05) and (float(mw_disc.pvalue) < 0.05) and (float(mw_gm.pvalue) < 0.05)
+    if abs(sp_rho) < 0.1 and sp_p > 0.05 and abs(h1_disc_diff) < 0.01:
+        h1_conclusion = "KHÔNG ĐƯỢC ỦNG HỘ"
+    elif (h1_disc_diff >= 0.01) and (h1_gm_diff < 0) and h1_stat_sig:
+        h1_conclusion = "ĐƯỢC ỦNG HỘ"
     else:
-        h1_conclusion = "Không ủng hộ H1"
+        h1_conclusion = "KHÔNG ĐƯỢC ỦNG HỘ"
 
     h1 = {
         "statement": (
@@ -351,6 +387,9 @@ def _verify_hypotheses(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]:
             "doanh thu gốc cao hơn và biên lợi nhuận gộp thấp hơn nhóm <= 90."
         ),
         "scope": "Toàn bộ giao dịch COMPLETED năm 2025",
+        "n_valid_pairs": n_pairs,
+        "spearman_rho": sp_rho,
+        "spearman_p_value": sp_p,
         "group_gt_90": m_gt90,
         "group_le_90": m_le90,
         "diff_weighted_discount_rate_gt90_minus_le90": round(h1_disc_diff, 6),
@@ -359,12 +398,12 @@ def _verify_hypotheses(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]:
         "mann_whitney_margin_less_pvalue": float(mw_gm.pvalue),
         "direction_match": h1_direction_match,
         "statistically_significant_alpha_0_05": h1_stat_sig,
+        "decision_rule": "Nếu |Spearman rho| < 0.1 và p > 0.05 và |chênh lệch giảm giá bình quân gia quyền| < 1 điểm % -> KHÔNG ĐƯỢC ỦNG HỘ; nếu chênh lệch >= 1 điểm %, biên giảm và có ý nghĩa thống kê (p < 0.05) -> ĐƯỢC ỦNG HỘ.",
         "conclusion": h1_conclusion,
         "limitations": (
-            "So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử, "
+            "So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử năm 2025 (dữ liệu giả lập), "
             "chưa kiểm soát đồng thời các yếu tố gây nhiễu như cơ cấu nhóm hàng (category), "
-            "kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; kết quả kiểm định "
-            "phi tham số cũng cho thấy biến thiên nội nhóm lớn hơn rất nhiều so với chênh lệch hai nhóm."
+            "kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; tương quan không phải nhân quả."
         ),
     }
 
@@ -509,11 +548,12 @@ def _verify_hypotheses(comp_df: pd.DataFrame, out_dir: Path) -> dict[str, Any]:
             "discount_abs_ratio": round(discount_abs_ratio, 6),
         },
         "category_breakdown": category_breakdown,
-        "conclusion": "Ủng hộ H2" if h2_supported else "Ủng hộ một phần / Cần xem xét thêm",
+        "decision_rule": "Nếu tỷ trọng |hiệu ứng giảm giá| / |ΔGP| >= 5% và |hiệu ứng cơ cấu nhóm hàng| / |ΔGP| >= 1% -> ĐƯỢC ỦNG HỘ; ngược lại -> KHÔNG ĐƯỢC ỦNG HỘ.",
+        "conclusion": "ĐƯỢC ỦNG HỘ" if h2_supported else "KHÔNG ĐƯỢC ỦNG HỘ",
         "limitations": (
-            "Phân rã cộng tính theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá) phụ thuộc "
-            "vào kỳ gốc Q3 được chọn; kết quả ở đây tách theo chiều category, chưa đồng thời tách "
-            "tương tác chéo với kênh bán (channel) và vùng miền (region) — sẽ phân tích sâu ở skill KPI/phân rã."
+            "Phân rã cộng tính là phép kế toán theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá), "
+            "không chứng minh quan hệ nhân quả; chỉ có dữ liệu năm 2025 (dữ liệu giả lập), "
+            "chưa ước lượng độ co giãn cầu theo giá và chưa tách đồng thời tương tác với kênh bán (channel)."
         ),
     }
 
@@ -931,6 +971,10 @@ def _render_eda_narrative(out_dir: Path) -> str:
     n_pairs = corr["n_valid_pairs"]
     zero_cnt = corr["distribution_diagnostics"]["discount_rate_zero_count"]
     zero_share = corr["distribution_diagnostics"]["discount_rate_zero_share"]
+    disc_uniq_levels = corr["distribution_diagnostics"]["discount_rate_unique_levels"]
+    disc_tied_rows = corr["distribution_diagnostics"]["discount_rate_tied_rows"]
+    disc_row_tie_share = corr["distribution_diagnostics"]["discount_rate_row_tie_share"]
+    disc_pair_tie_rate = corr["distribution_diagnostics"]["discount_rate_pair_tie_rate"]
 
     if sp_p >= 0.05:
         corr_interp = (
@@ -992,33 +1036,33 @@ def _render_eda_narrative(out_dir: Path) -> str:
         f"- **Hệ số chính — Spearman**: `ρ = {sp_rho:.4f}` (`p-value = {sp_p:.4f}`), cho thấy {corr_interp}.",
         f"- **Hệ số đối chiếu — Pearson**: `r = {pe_r:.4f}` (`p-value = {pe_p:.4f}`).",
         f"- **Lý do chọn Spearman làm chỉ số chính**: {corr['rationale_spearman']} Trên thực tế dữ liệu, `discount_rate` nằm trong đoạn `[{corr['distribution_diagnostics']['discount_rate_min']:.2f}, {corr['distribution_diagnostics']['discount_rate_max']:.2f}]`, có tới **{zero_cnt:,}** giao dịch ({_fmt_pct(zero_share)}) giảm giá đúng `0%` và độ lệch phân phối `skewness = {corr['distribution_diagnostics']['discount_rate_skewness']:.2f}`.",
+        f"- **Giới hạn diễn giải tương quan (giá trị trùng / ties)**: Biến `discount_rate` chỉ có **{disc_uniq_levels} mức giá trị rời rạc** trên `{n_pairs:,}` giao dịch `COMPLETED`, dẫn tới **{disc_tied_rows:,}/{n_pairs:,}** bản ghi ({_fmt_pct(disc_row_tie_share)}) nằm trong các nhóm giá trị trùng và tỷ lệ cặp trùng đạt **{_fmt_pct(disc_pair_tie_rate)}**. Do hệ số Spearman gặp nhiều giá trị trùng (ties), việc `ρ = {sp_rho:.4f}` gần 0 (`p = {sp_p:.4f}`) **chỉ có nghĩa là không có liên hệ đơn điệu đáng kể** giữa hai biến, **không phủ nhận mọi dạng quan hệ khác** (phi đơn điệu, theo ngưỡng hoặc quan hệ có điều kiện theo từng kênh/nhóm hàng).",
         "",
-        "## 4. Kiểm tra chi tiết các giao dịch ngoại lai điển hình (`eda_outliers_cases.csv`)",
+        "## 4. Kiểm tra chi tiết 3 giao dịch doanh thu lớn nhất và ngoại lai điển hình (`eda_outliers_cases.csv`)",
         "",
-        "Toàn bộ 459 ngoại lai gắn cờ ở bước `data_prep` đều nằm trong miền nghiệp vụ hợp lệ. Dưới đây là 2 giao dịch doanh thu lớn nhất và 1 ví dụ `quantity` lớn khác biệt:",
+        f"Toàn bộ `{recon['outlier_summary']['total_flagged']:,}` ngoại lai gắn cờ ở bước `data_prep` đều nằm trong miền nghiệp vụ hợp lệ. Bảng dưới đây kiểm tra từng quy tắc hợp lệ và so sánh với ngưỡng **`P99 = {_fmt_vnd(p99_v)} VNĐ`** cho **3 giao dịch có doanh thu lớn nhất** (kèm 1 ví dụ `quantity` lớn khác biệt):",
         "",
-        "| Vai trò | `record_id` | Nguồn (`file:row`) | Ngày | Vùng / Nhóm / Kênh | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | `gross_profit` (VNĐ) | Kiểm tra quy tắc | Kết luận |",
-        "|---|---|---|---|---|---:|---:|---:|---:|---:|---|---|",
+        "| Vai trò | `record_id` | Nguồn (`file:row`) | Trạng thái | `quantity` | `unit_price` (VNĐ) | `discount_rate` | `revenue` (VNĐ) | So với `P99` | Kiểm tra từng quy tắc hợp lệ | Kết luận & Lý do |",
+        "|---|---|---|---|---:|---:|---:|---:|---:|---|---|",
     ]
 
     for _, row in cases_df.iterrows():
         rules_ok = (
             f"Khóa/FK:{row['check_keys_and_fk']}, Kênh/TT:{row['check_channel_status']}, "
-            f"SL:{row['check_qty_positive_int']}, Giá/Vốn:{row['check_price_cost_nonneg']}, "
-            f"GG:{row['check_discount_0_1']}, Tuổi:{row['check_age_nonneg_int']}, "
-            f"CT:{row['check_revenue_formula']}"
+            f"SL>0 nguyên:{row['check_qty_positive_int']}, Giá/Vốn>=0:{row['check_price_cost_nonneg']}, "
+            f"GG[0,1]:{row['check_discount_0_1']}, Tuổi>=0:{row['check_age_nonneg_int']}, "
+            f"CT ROUND_HALF_UP:{row['check_revenue_formula']}"
         )
         lines.append(
             f"| {row['case_role']} | `{row['record_id']}` | `{row['source_file']}:{int(row['source_row'])}` "
-            f"| {row['record_date']} | {row['region']} / {row['category']} / {row['channel']} "
-            f"| {int(row['quantity']):,} | {_fmt_vnd(row['unit_price'])} | {_fmt_pct(float(row['discount_rate']), 1)} "
-            f"| {_fmt_vnd(row['revenue'])} | {_fmt_vnd(row['gross_profit'])} | {rules_ok} | **{row['decision']}** |"
+            f"| `{row['status']}` | {int(row['quantity']):,} | {_fmt_vnd(row['unit_price'])} | {_fmt_pct(float(row['discount_rate']), 1)} "
+            f"| {_fmt_vnd(row['revenue'])} | **{float(row['ratio_vs_p99']):.2f}x P99** | {rules_ok} | **{row['decision']}** — {row['keep_reason']} |"
         )
 
     lines.extend(
         [
             "",
-            "## 5. Kiểm chứng 2 giả thuyết nghiệp vụ (`eda_hypotheses.json`)",
+            "## 5. Kiểm chứng 2 giả thuyết nghiệp vụ (`eda_hypotheses.json` — kết luận tính tự động bằng mã)",
             "",
             f"### Giả thuyết H1: {h1['statement']}",
             "",
@@ -1028,8 +1072,9 @@ def _render_eda_narrative(out_dir: Path) -> str:
             f"| `<= 90 ngày` | {g_le['n_completed']:,} | {_fmt_vnd(g_le['gross_revenue_before_discount'])} | {_fmt_vnd(g_le['revenue'])} | {_fmt_vnd(g_le['gross_profit'])} | {_fmt_pct(g_le['weighted_discount_rate'])} | {_fmt_pct(g_le['gross_margin'])} |",
             f"| **Chênh lệch (`>90` − `<=90`)** | {g_gt['n_completed'] - g_le['n_completed']:+,} | {_fmt_signed_vnd(g_gt['gross_revenue_before_discount'] - g_le['gross_revenue_before_discount'])} | {_fmt_signed_vnd(g_gt['revenue'] - g_le['revenue'])} | {_fmt_signed_vnd(g_gt['gross_profit'] - g_le['gross_profit'])} | **{_fmt_signed_pp(h1['diff_weighted_discount_rate_gt90_minus_le90'])}** | **{_fmt_signed_pp(h1['diff_gross_margin_gt90_minus_le90'])}** |",
             "",
-            f"- **Kiểm định phi tham số Mann-Whitney U**: `discount_rate` (>90 lớn hơn <=90) có `p = {h1['mann_whitney_discount_greater_pvalue']:.4f}`; `gross_margin_txn` (>90 nhỏ hơn <=90) có `p = {h1['mann_whitney_margin_less_pvalue']:.4f}`.",
-            f"- **Kết luận H1**: **{h1['conclusion']}** — Chênh lệch điểm giữa nhóm > 90 ngày và nhóm ≤ 90 ngày chỉ là **{_fmt_signed_pp(h1['diff_weighted_discount_rate_gt90_minus_le90'])}** về tỷ lệ giảm giá gia quyền và **{_fmt_signed_pp(h1['diff_gross_margin_gt90_minus_le90'])}** về biên lợi nhuận gộp tổng, không đạt ngưỡng ý nghĩa thống kê (`p = {h1['mann_whitney_discount_greater_pvalue']:.4f}` và `{h1['mann_whitney_margin_less_pvalue']:.4f} > 0.05`), nhất quán với kết quả tương quan Spearman gần bằng 0 (`ρ = {sp_rho:.4f}`).",
+            f"- **Số liệu kiểm chứng tổng hợp**: `n = {h1['n_valid_pairs']:,}`, `Spearman ρ = {h1['spearman_rho']:.4f}` (`p = {h1['spearman_p_value']:.4f}`), giảm giá gia quyền `>90` vs `<=90` = `{_fmt_pct(g_gt['weighted_discount_rate'])}` vs `{_fmt_pct(g_le['weighted_discount_rate'])}` (chênh **{_fmt_signed_pp(h1['diff_weighted_discount_rate_gt90_minus_le90'])}**, `< 1 điểm %`), biên gộp `{_fmt_pct(g_gt['gross_margin'])}` vs `{_fmt_pct(g_le['gross_margin'])}` (chênh **{_fmt_signed_pp(h1['diff_gross_margin_gt90_minus_le90'])}**); kiểm định Mann-Whitney U: `p_discount = {h1['mann_whitney_discount_greater_pvalue']:.4f}`, `p_margin = {h1['mann_whitney_margin_less_pvalue']:.4f}`.",
+            f"- **Quy tắc ra quyết định bằng mã**: {h1['decision_rule']}",
+            f"- **Kết luận H1**: **{h1['conclusion']}**.",
             f"- **Giới hạn H1**: {h1['limitations']}",
             "",
             f"### Giả thuyết H2: {h2['statement']}",
@@ -1063,7 +1108,8 @@ def _render_eda_narrative(out_dir: Path) -> str:
     lines.extend(
         [
             "",
-            f"- **Kết luận H2**: **{h2['conclusion']}** — Tổng chênh lệch lợi nhuận gộp giữa Q3 và Q4 là **{_fmt_signed_vnd(h2['delta_gp'])} VNĐ**, trong đó ngoài khối lượng ({_fmt_signed_vnd(dec['volume_effect_vnd'])} VNĐ), mức giảm giá tăng thêm đã kéo giảm lợi nhuận gộp **{_fmt_signed_vnd(dec['discount_effect_vnd'])} VNĐ** (tương đương `{dec['discount_abs_ratio']*100:.1f}%` quy mô `|ΔGP|`) và dịch chuyển cơ cấu nhóm hàng đóng góp **{_fmt_signed_vnd(dec['category_mix_effect_vnd'])} VNĐ** (tương đương `{dec['mix_abs_ratio']*100:.1f}%` quy mô `|ΔGP|`).",
+            f"- **Quy tắc ra quyết định bằng mã**: {h2['decision_rule']}",
+            f"- **Kết luận H2**: **{h2['conclusion']}** — Trong phép phân rã kế toán cho tổng biến động lợi nhuận gộp **{_fmt_signed_vnd(h2['delta_gp'])} VNĐ**, phần lớn biến động được giải thích bởi hiệu ứng giảm giá (**{_fmt_signed_vnd(dec['discount_effect_vnd'])} VNĐ**, tương đương `{dec['discount_abs_ratio']*100:.1f}%` quy mô `|ΔGP|`) cùng hiệu ứng cơ cấu nhóm hàng (**{_fmt_signed_vnd(dec['category_mix_effect_vnd'])} VNĐ**, `{dec['mix_abs_ratio']*100:.1f}%` quy mô `|ΔGP|`) và giá/vốn (**{_fmt_signed_vnd(dec['price_cost_residual_vnd'])} VNĐ**), trong khi hiệu ứng khối lượng ở chiều ngược lại (`{_fmt_signed_vnd(dec['volume_effect_vnd'])} VNĐ`).",
             f"- **Giới hạn H2**: {h2['limitations']}",
             "",
         ]
@@ -1129,8 +1175,8 @@ def run_eda(
 
         rev_stats = _compute_revenue_stats(comp_df, o_path)
         corr_obj = _compute_correlation(comp_df, o_path)
-        audit_df = _audit_outlier_cases(comp_df, o_path)
-        hypotheses = _verify_hypotheses(comp_df, o_path)
+        audit_df = _audit_outlier_cases(comp_df, rev_stats, o_path)
+        hypotheses = _verify_hypotheses(comp_df, corr_obj, o_path)
         chart_paths = _generate_charts(comp_df, rev_stats, corr_obj, charts_dir)
         _render_eda_narrative(o_path)
 

@@ -2,6 +2,9 @@
   "H1": {
     "statement": "Nhóm collection_age_days > 90 có discount_rate bình quân gia quyền theo doanh thu gốc cao hơn và biên lợi nhuận gộp thấp hơn nhóm <= 90.",
     "scope": "Toàn bộ giao dịch COMPLETED năm 2025",
+    "n_valid_pairs": 39780,
+    "spearman_rho": 0.003707,
+    "spearman_p_value": 0.4597023707832354,
     "group_gt_90": {
       "n_completed": 30694,
       "total_quantity": 99315,
@@ -28,8 +31,9 @@
     "mann_whitney_margin_less_pvalue": 0.3104090508998333,
     "direction_match": true,
     "statistically_significant_alpha_0_05": false,
-    "conclusion": "Không ủng hộ H1 về mặt thống kê (chênh lệch điểm đúng chiều nhưng rất nhỏ và không có ý nghĩa thống kê ở mức α = 0.05)",
-    "limitations": "So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử, chưa kiểm soát đồng thời các yếu tố gây nhiễu như cơ cấu nhóm hàng (category), kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; kết quả kiểm định phi tham số cũng cho thấy biến thiên nội nhóm lớn hơn rất nhiều so với chênh lệch hai nhóm."
+    "decision_rule": "Nếu |Spearman rho| < 0.1 và p > 0.05 và |chênh lệch giảm giá bình quân gia quyền| < 1 điểm % -> KHÔNG ĐƯỢC ỦNG HỘ; nếu chênh lệch >= 1 điểm %, biên giảm và có ý nghĩa thống kê (p < 0.05) -> ĐƯỢC ỦNG HỘ.",
+    "conclusion": "KHÔNG ĐƯỢC ỦNG HỘ",
+    "limitations": "So sánh hai nhóm chỉ phản ánh mối liên hệ quan sát trên dữ liệu lịch sử năm 2025 (dữ liệu giả lập), chưa kiểm soát đồng thời các yếu tố gây nhiễu như cơ cấu nhóm hàng (category), kênh bán (channel), mùa vụ Q3/Q4 và phân khúc khách hàng; tương quan không phải nhân quả."
   },
   "H2": {
     "statement": "Giữa Q3 và Q4/2025, sự thay đổi lợi nhuận gộp đến từ cả mức giảm giá và cơ cấu nhóm hàng, không chỉ do khối lượng.",
@@ -187,7 +191,8 @@
         "effect_price_cost_residual": -141797245.41
       }
     ],
-    "conclusion": "Ủng hộ H2",
-    "limitations": "Phân rã cộng tính theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá) phụ thuộc vào kỳ gốc Q3 được chọn; kết quả ở đây tách theo chiều category, chưa đồng thời tách tương tác chéo với kênh bán (channel) và vùng miền (region) — sẽ phân tích sâu ở skill KPI/phân rã."
+    "decision_rule": "Nếu tỷ trọng |hiệu ứng giảm giá| / |ΔGP| >= 5% và |hiệu ứng cơ cấu nhóm hàng| / |ΔGP| >= 1% -> ĐƯỢC ỦNG HỘ; ngược lại -> KHÔNG ĐƯỢC ỦNG HỘ.",
+    "conclusion": "ĐƯỢC ỦNG HỘ",
+    "limitations": "Phân rã cộng tính là phép kế toán theo thứ tự (khối lượng -> cơ cấu -> đơn giá/giảm giá), không chứng minh quan hệ nhân quả; chỉ có dữ liệu năm 2025 (dữ liệu giả lập), chưa ước lượng độ co giãn cầu theo giá và chưa tách đồng thời tương tác với kênh bán (channel)."
   }
 }
